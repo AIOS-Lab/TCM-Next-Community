@@ -3,8 +3,8 @@ from __future__ import annotations
 import time
 from app.core.activity_registry import activity_registry
 from app.core import deletion_identity
-from app.storage.openviking_client import OpenVikingError, ResourceNotFound
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import StorageError, ResourceNotFound
+from app.storage.local_document_store import validate_id
 from app.storage.profile_barrier import storage_exclusive, deleting_batch, identity, digest, verified, read_optional, assert_writable
 from .outcome import empty_timings, deletion_digest, ProfileDeleteOutcome, failure
 
@@ -27,7 +27,7 @@ class BatchMixin:
             verified(record)
             if any(record.get(k) != v for k, v in {'schema_version': 'profile_delete_batch.v1',
                 'subject': subject, 'instance_fingerprint': instance, 'storage_scope': self.uri.user_root}.items()):
-                raise OpenVikingError('batch not visible', code='scope_not_found')
+                raise StorageError('batch not visible', code='scope_not_found')
         return record
 
     @staticmethod
@@ -62,7 +62,7 @@ class BatchMixin:
             return failure('validation_failed')
         except ResourceNotFound:
             return failure('scope_not_found')
-        except OpenVikingError as exc:
+        except StorageError as exc:
             return failure(exc.code)
 
     def get_batch_status(self, batch_id, actor=None):
@@ -75,7 +75,7 @@ class BatchMixin:
             return ProfileDeleteOutcome('status', self._batch_projection(record)) if record else failure('scope_not_found')
         except (ValueError, TypeError):
             return failure('validation_failed')
-        except OpenVikingError as exc:
+        except StorageError as exc:
             return failure(exc.code)
 
     def batch_delete(self, profile_ids, expected_versions, confirmation_token, batch_command_id, actor=None):
@@ -180,7 +180,7 @@ class BatchMixin:
                 return ProfileDeleteOutcome('accepted', self._batch_projection(record))
         except ResourceNotFound:
             return failure('scope_not_found')
-        except OpenVikingError as exc:
+        except StorageError as exc:
             return failure(exc.code)
         except (ValueError, TypeError, KeyError):
             return failure('validation_failed')

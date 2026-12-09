@@ -18,16 +18,16 @@ from app.domain.feedback import (
     canonical_json_rfc8785,
     sha256_hex,
 )
-from app.storage.openviking_client import (
-    OpenVikingError,
-    OpenVikingUnavailable,
+from app.storage.local_document_store import (
+    StorageError,
+    StorageUnavailable,
     ResourceAlreadyExists,
     ResourceNotFound,
 )
 from app.write_lock import serialized_write
 
 
-class AdmissionConflict(OpenVikingError):
+class AdmissionConflict(StorageError):
     """同一预留病程已被其他命令或工作流占用。"""
 
 
@@ -56,13 +56,13 @@ class FollowUpAdmissionStore:
         except ResourceAlreadyExists:
             existing = self._read(uri)
             if existing is None:
-                raise OpenVikingUnavailable(
+                raise StorageUnavailable(
                     "受理存根存在但不可读", code="dependency_unready", uri=uri
                 )
             return {"result": "existing", "record": existing, "uri": uri}
         verified = self._read(uri)
         if verified is None or sha256_hex(canonical_json_rfc8785(verified)) != expected:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "受理存根写入后公开回读不一致", code="dependency_unready", uri=uri
             )
         return {"result": "created", "record": verified, "uri": uri}
@@ -156,8 +156,8 @@ class FollowUpAdmissionStore:
         return {"result": "claimed", "record": outcome["record"], "uri": uri}
 
 
-from app.storage.openviking_client import openviking_client
-from app.storage.openviking_uri import openviking_uri
+from app.storage.local_document_store import local_document_client
+from app.storage.local_document_store import local_uri
 
-follow_up_admission_store = FollowUpAdmissionStore(openviking_client, openviking_uri)
+follow_up_admission_store = FollowUpAdmissionStore(local_document_client, local_uri)
 

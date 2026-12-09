@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from app.storage.profile_barrier import strict_json, content_profiles, owner_from_uri
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import validate_id
 
 
 def sha(raw):

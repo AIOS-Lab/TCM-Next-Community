@@ -190,8 +190,14 @@ def identity(client, root):
 @contextmanager
 def storage_exclusive(client, root):
     """全程独占；递归调用同一身份复用句柄。不得跨 await 持有。"""
+    from app.storage.local_document_store import LocalSQLiteClient
+    if isinstance(client, LocalSQLiteClient):
+        with client.db.transaction():
+            yield
+        return
     key = identity(client, root)
-    from app.core.config_manager import PROJECT_ROOT
+    from pathlib import Path
+    PROJECT_ROOT = Path(__file__).resolve().parents[3]
     with _STORAGE_EXCLUSIVE_LOCK:
         held = getattr(_depth, "held", {})
         if key in held:
@@ -212,8 +218,8 @@ def storage_exclusive(client, root):
                     import fcntl
                     fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError as exc:
-                from app.storage.openviking_client import OpenVikingError
-                raise OpenVikingError("另一项目进程正在写入，未取得存储独占", code="workflow_busy") from exc
+                from app.storage.local_document_store import StorageError
+                raise StorageError("另一项目进程正在写入，未取得存储独占", code="workflow_busy") from exc
             held[key] = handle
             _depth.held = held
             try:
@@ -228,12 +234,12 @@ def storage_exclusive(client, root):
 
 
 def control_uri(root, kind, identifier):
-    from app.storage.openviking_uri import OpenVikingURI
-    return OpenVikingURI(user_namespace=root).profile_deletion(kind, identifier)
+    from app.storage.local_document_store import LocalURIBuilder
+    return LocalURIBuilder(user_namespace=root).profile_deletion(kind, identifier)
 
 
 def read_optional(client, uri):
-    from app.storage.openviking_client import ResourceNotFound
+    from app.storage.local_document_store import ResourceNotFound
     try:
         value = strict_json(client.read_content(uri))
     except ResourceNotFound:
@@ -244,8 +250,8 @@ def read_optional(client, uri):
 
 
 def assert_writable(client, root, profile_id):
-    from app.storage.openviking_client import OpenVikingError
-    from app.storage.openviking_uri import validate_id
+    from app.storage.local_document_store import StorageError
+    from app.storage.local_document_store import validate_id
     if not profile_id:
         return
     pid = validate_id(profile_id, "profile_id")
@@ -265,11 +271,11 @@ def assert_writable(client, root, profile_id):
                 continue
             if _actor.get() == (pid, record.get("command_id")):
                 continue
-            raise OpenVikingError("档案已删除或删除未完成，旧操作不可继续", code="profile_deleted" if kind == "tombstones" else "deleting")
-    except OpenVikingError:
+            raise StorageError("档案已删除或删除未完成，旧操作不可继续", code="profile_deleted" if kind == "tombstones" else "deleting")
+    except StorageError:
         raise
     except Exception as exc:
-        raise OpenVikingError("档案屏障不可核验，操作未执行", code="persistence_failed") from exc
+        raise StorageError("档案屏障不可核验，操作未执行", code="persistence_failed") from exc
 
 
 @contextmanager
@@ -339,8 +345,8 @@ def guard_mutation(client, root, uri, content=None, *, read_existing=False):
         else:
             allowed = allowed and value.get('profile_id') == actor[0]
         if not allowed:
-            from app.storage.openviking_client import OpenVikingError
-            raise OpenVikingError("删除控制记录只允许协议服务写入", code="forbidden")
+            from app.storage.local_document_store import StorageError
+            raise StorageError("删除控制记录只允许协议服务写入", code="forbidden")
         return
     ids = set()
     direct = owner_from_uri(uri, root)
@@ -375,11 +381,11 @@ def guard_mutation(client, root, uri, content=None, *, read_existing=False):
     if namespace == "follow-up-admissions" and not ids and content is not None:
         value = strict_json(content)
         if value.get("schema_version") == "follow_up_terminal.v1":
-            from app.storage.openviking_uri import OpenVikingURI
-            admission = read_optional(client, OpenVikingURI(user_namespace=root).follow_up_admission(value["command_id"]))
+            from app.storage.local_document_store import LocalURIBuilder
+            admission = read_optional(client, LocalURIBuilder(user_namespace=root).follow_up_admission(value["command_id"]))
             if admission is None or digest(admission) != value.get("admission_sha256"):
-                from app.storage.openviking_client import OpenVikingError
-                raise OpenVikingError("终态缺少可信受理归属", code="persistence_failed")
+                from app.storage.local_document_store import StorageError
+                raise StorageError("终态缺少可信受理归属", code="persistence_failed")
             ids.update(content_profiles(admission))
     for pid in ids:
         assert_writable(client, root, pid)
@@ -389,10 +395,10 @@ def assert_profile_available(profile_id):
     """业务入口及旧重放共用；不写数据、不建立会话。"""
     if not profile_id:
         return
-    from app.storage.openviking_client import openviking_client
-    from app.storage.openviking_uri import openviking_uri
-    with storage_exclusive(openviking_client, openviking_uri.user_root):
-        assert_writable(openviking_client, openviking_uri.user_root, profile_id)
+    from app.storage.local_document_store import local_document_client
+    from app.storage.local_document_store import local_uri
+    with storage_exclusive(local_document_client, local_uri.user_root):
+        assert_writable(local_document_client, local_uri.user_root, profile_id)
 
 
 def assert_command_available(client, root, command_id):

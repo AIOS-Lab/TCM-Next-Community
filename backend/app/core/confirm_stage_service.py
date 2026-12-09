@@ -25,7 +25,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from app.domain import EncounterState
 from app.domain.feedback import canonical_json_rfc8785
-from app.storage import ResourceNotFound, openviking_client, openviking_uri
+from app.storage import ResourceNotFound, local_document_client, local_uri
 from app.write_lock import serialized_write
 
 STAGE_SCHEMA_VERSION = "confirm_stage.v1"
@@ -198,8 +198,8 @@ def read_confirm_stage(
     - 其余任何读取失败（权限/IO/超时/序列化）与结构/摘要不符 → `confirm_stage_corrupt`；
     - 不做 scope 比对（由调用方用请求比对）。
     """
-    client = openviking_client if client is None else client
-    uri_builder = openviking_uri if uri_builder is None else uri_builder
+    client = local_document_client if client is None else client
+    uri_builder = local_uri if uri_builder is None else uri_builder
     try:
         uri = uri_builder.confirm_stage(profile_id, episode_id, command_id)
         try:
@@ -217,9 +217,9 @@ def read_confirm_stage(
 def read_confirm_occupancy(profile_id: str, episode_id: str, workflow_id: str):
     """严格读取终审占用；任何不可核验结果均不得作为空集合放行。"""
     try:
-        directory = f"{openviking_uri.episode_dir(profile_id, episode_id)}/confirm-stages"
+        directory = f"{local_uri.episode_dir(profile_id, episode_id)}/confirm-stages"
         try:
-            children = openviking_client.list_children_strict(directory)
+            children = local_document_client.list_children_strict(directory)
         except ResourceNotFound:
             children = []
         if not isinstance(children, list):
@@ -231,7 +231,7 @@ def read_confirm_occupancy(profile_id: str, episode_id: str, workflow_id: str):
             if not isinstance(child, str):
                 raise ValueError("阶段凭证枚举缺少 URI")
             command = child.rsplit("/", 1)[-1].removesuffix(".json")
-            if child != openviking_uri.confirm_stage(profile_id, episode_id, command) or child in seen:
+            if child != local_uri.confirm_stage(profile_id, episode_id, command) or child in seen:
                 raise ValueError("阶段凭证 URI 不规范或重复")
             seen.add(child)
             stage = read_confirm_stage(profile_id, episode_id, command)
@@ -263,8 +263,8 @@ def read_confirm_occupancy(profile_id: str, episode_id: str, workflow_id: str):
 def is_round_archived(profile_id: str, episode_id: str, workflow_id: str, *, ledger=None) -> bool:
     """Use a completed stage, or verified legacy events when no stage exists for this round."""
     try:
-        client = openviking_client if ledger is None else ledger.client
-        uri_builder = openviking_uri if ledger is None else ledger.uri
+        client = local_document_client if ledger is None else ledger.client
+        uri_builder = local_uri if ledger is None else ledger.uri
         read_options = {} if ledger is None else {"client": client, "uri_builder": uri_builder}
         directory = f"{uri_builder.episode_dir(profile_id, episode_id)}/confirm-stages"
         try:
@@ -351,7 +351,7 @@ def verify_stage_events(stage: Dict[str, Any], *, ledger=None) -> None:
     from app.storage import fact_ledger_store
 
     ledger = fact_ledger_store if ledger is None else ledger
-    uri_builder = openviking_uri if ledger is fact_ledger_store else ledger.uri
+    uri_builder = local_uri if ledger is fact_ledger_store else ledger.uri
 
     try:
         profile, episode, workflow, command = (stage[k] for k in
@@ -437,8 +437,8 @@ def write_confirm_stage(stage: Dict[str, Any]) -> None:
     """
     try:
         stage = _validate_stage(stage, stage.get("command_id") if isinstance(stage, dict) else None)
-        uri = openviking_uri.confirm_stage(stage["profile_id"], stage["episode_id"], stage["command_id"])
-        openviking_client.upsert_content(uri, json.dumps(stage, ensure_ascii=False, sort_keys=True))
+        uri = local_uri.confirm_stage(stage["profile_id"], stage["episode_id"], stage["command_id"])
+        local_document_client.upsert_content(uri, json.dumps(stage, ensure_ascii=False, sort_keys=True))
     except Exception as e:
         raise ConfirmStageError("confirm_stage_write_failed", f"阶段凭证写入失败: {e}") from e
 

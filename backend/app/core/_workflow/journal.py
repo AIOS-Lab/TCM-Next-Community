@@ -6,7 +6,7 @@ import sys
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from app.domain import CommandResponse, CommandStatus
-from app.storage.openviking_client import OpenVikingError
+from app.storage.local_document_store import StorageError
 from app.storage.profile_barrier import assert_profile_available, storage_exclusive
 from app.storage.deletion_local import atomic_bytes
 
@@ -39,8 +39,8 @@ class JournalMixin:
         """记录并持久化已处理命令（可恢复失败不入重放索引）。"""
         if resp.result not in self._PERSISTABLE_RESULTS:
             return
-        from app.storage import openviking_client, openviking_uri
-        with storage_exclusive(openviking_client, openviking_uri.user_root):
+        from app.storage import local_document_client, local_uri
+        with storage_exclusive(local_document_client, local_uri.user_root):
             _wf("assert_profile_available", assert_profile_available)(session.profile_id)
             self._persisted_commands.clear(); self._command_owners.clear(); self._journal_values.clear()
             self._load_journal()
@@ -60,8 +60,8 @@ class JournalMixin:
                 for cid, c_resp in self._persisted_commands.items()
             }
             # 安全原子写入
-            from app.storage import openviking_client, openviking_uri
-            with storage_exclusive(openviking_client, openviking_uri.user_root):
+            from app.storage import local_document_client, local_uri
+            with storage_exclusive(local_document_client, local_uri.user_root):
                 for pid in set(self._command_owners.values()):
                     _wf("assert_profile_available", assert_profile_available)(pid)
                 atomic_bytes(self._journal_file, json.dumps(serialized, ensure_ascii=False, indent=2).encode("utf-8"))
@@ -85,7 +85,7 @@ class JournalMixin:
         if owner:
             _wf("assert_profile_available", assert_profile_available)(owner)
             if owner != session.profile_id:
-                raise OpenVikingError("命令归属不同档案", code="command_conflict")
+                raise StorageError("命令归属不同档案", code="command_conflict")
         prev = session.processed_commands.get(req.command_id)
         if prev is None:
             prev = self._persisted_commands.get(req.command_id)

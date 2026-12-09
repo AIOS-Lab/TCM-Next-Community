@@ -80,8 +80,8 @@ class FeedbackSessionManager(CollectionMixin, MessagingMixin, FreezeMixin):
 
     def get_current_identity_fingerprint(self):
         cfg = config_manager.config.openviking
-        return compute_identity_fingerprint(account=cfg.account, host=cfg.host, port=cfg.port,
-                                            user=cfg.user, user_namespace=cfg.user_namespace)
+        return compute_identity_fingerprint(account=getattr(cfg, "account", "community"), host="localhost", port=0,
+                                            user=getattr(cfg, "user", "community"), user_namespace="local://user")
 
     def _store(self):
         return self._session_store
@@ -102,7 +102,7 @@ class FeedbackSessionManager(CollectionMixin, MessagingMixin, FreezeMixin):
         session = document.session
         self._sessions[session.feedback_session_id] = session
         self._principals[session.feedback_session_id] = document.owner_principal_id
-        self._operators[session.feedback_session_id] = config_manager.config.openviking.user
+        self._operators[session.feedback_session_id] = getattr(config_manager.config.openviking, "user", "community")
         for snapshot_id, record in document.frozen_snapshots.items():
             frozen = FeedbackFrozenInputModel.model_validate(record["frozen"])
             if frozen.session_id != session.feedback_session_id or frozen.input_snapshot_id != snapshot_id:
@@ -171,7 +171,7 @@ class FeedbackSessionManager(CollectionMixin, MessagingMixin, FreezeMixin):
 
     @serialized_write
     def has_active_execution_edit(self, profile_id, episode_id, workflow_id):
-        from app.storage.openviking_client import ResourceNotFound
+        from app.storage.local_document_store import ResourceNotFound
 
         for session in self._sessions.values():
             if (session.profile_id == profile_id and session.workflow_id == workflow_id
@@ -319,7 +319,7 @@ class FeedbackSessionManager(CollectionMixin, MessagingMixin, FreezeMixin):
             from app.storage.profile_store import operator_profile_store
             from app.core.episode_history_service import episode_history_service
             from app.core.follow_up_engine import round_history_projection
-            from app.storage.openviking_client import OpenVikingError
+            from app.storage.local_document_store import StorageError
             try:
                 summary = episode_history_service.get_history_summary(profile_id, source_episode_id)
                 round_history_projection(profile_id, source_episode_id, summary, operator_profile_store, self._store())
@@ -341,7 +341,7 @@ class FeedbackSessionManager(CollectionMixin, MessagingMixin, FreezeMixin):
                     raise FeedbackSessionError("原创建回执不可证明", "session_rehydrate_required")
             except FeedbackSessionError:
                 raise
-            except OpenVikingError as exc:
+            except StorageError as exc:
                 if exc.code == "command_conflict":
                     raise FeedbackSessionError("同 command_id 请求内容不一致", "command_conflict") from exc
                 raise FeedbackSessionError("轮次索引无法核验", "dependency_unready", 503) from exc
@@ -358,7 +358,7 @@ class FeedbackSessionManager(CollectionMixin, MessagingMixin, FreezeMixin):
             follow_up_stage="baseline_review" if follow_up_mode else None)
         with self._lock:
             self._sessions[sid] = session
-            self._operators[sid] = config_manager.config.openviking.user
+            self._operators[sid] = getattr(config_manager.config.openviking, "user", "community")
             self._principals[sid] = self._scope(None)["principal_id"]
         return {"result": "created", "session": session.model_dump(exclude_unset=True), "history_refs": history, "version": 1}
 

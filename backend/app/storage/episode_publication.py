@@ -4,8 +4,8 @@ import json
 import re
 
 from app.domain.feedback import canonical_json_rfc8785, sha256_hex
-from app.storage.openviking_client import OpenVikingError
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import StorageError
+from app.storage.local_document_store import validate_id
 
 FIELDS = {"schema_version", "command_id", "request_hash", "action", "profile_id", "episode_id",
           "state", "http_status", "response_body", "expected_record", "planned_record", "record_sha256", "storage_scope"}
@@ -30,7 +30,7 @@ def read_object(client, uri):
         canonical_json_rfc8785(record)
         return record
     except (ValueError, TypeError, OverflowError) as exc:
-        raise OpenVikingError("发布记录不可解析", code="persistence_failed", uri=uri) from exc
+        raise StorageError("发布记录不可解析", code="persistence_failed", uri=uri) from exc
 
 
 def seal(record):
@@ -99,4 +99,4 @@ def validate_command_record(record, cid, storage_scope, profile_id=None):
                 raise ValueError("既有响应错误")
         return record
     except (ValueError, TypeError, KeyError) as exc:
-        raise OpenVikingError("命令发布凭证结构、身份或完整性损坏", code="persistence_failed") from exc
+        raise StorageError("命令发布凭证结构、身份或完整性损坏", code="persistence_failed") from exc

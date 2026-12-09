@@ -3,9 +3,9 @@ import hashlib
 from concurrent.futures import ThreadPoolExecutor
 
 from app.storage.profile_barrier import strict_json, content_profiles, digest
-from app.storage.openviking_client import ResourceNotFound, OpenVikingError
+from app.storage.local_document_store import ResourceNotFound, StorageError
 from app.storage.deletion_local import read_bytes, plan_queue, plan_journal, local_item
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import validate_id
 
 
 NAMESPACES = ("profiles", "feedback-notes", "feedback-note-index", "feedback-note-manifests",
@@ -130,7 +130,7 @@ class InventoryBuilder:
             raise ResourceNotFound("档案不存在")
         profile = self.nodes[profile_uri][2]
         if profile.get("profile_id") != pid or _inventory_profile_version(profile) != version:
-            raise OpenVikingError("档案版本已变化", code="version_conflict")
+            raise StorageError("档案版本已变化", code="version_conflict")
         owners, workflows, command_ids = {}, {}, set()
         for path, (directory, raw, value) in self.nodes.items():
             if directory:
@@ -157,11 +157,11 @@ class InventoryBuilder:
                 if namespace in {"sessions", "chat-spaces", "profile-delete-commands", "operator-profile"}:
                     raise ValueError("目标含无法安全拆分的共享或旧删除引用")
                 if namespace == "profile-commands" and value.get("state") == "prepared":
-                    raise OpenVikingError("目标存在未提交档案命令", code="workflow_busy")
+                    raise StorageError("目标存在未提交档案命令", code="workflow_busy")
                 if namespace == "feedback-complete-commands" and value.get("response") is None:
-                    raise OpenVikingError("目标存在未完成反馈", code="workflow_busy")
+                    raise StorageError("目标存在未完成反馈", code="workflow_busy")
                 if "/confirm-stages/" in path and path.rsplit('/', 1)[-1] not in {'.abstract.md', '.overview.md'} and value.get("phase") not in {"completed", "done", "closed"}:
-                    raise OpenVikingError("确认阶段尚未完成", code="workflow_busy")
+                    raise StorageError("确认阶段尚未完成", code="workflow_busy")
                 cid = value.get("command_id")
                 if isinstance(cid, str):
                     command_ids.add(validate_id(cid))
@@ -246,7 +246,7 @@ class InventoryBuilder:
         name = parts[-1]
         if name.startswith('draft-transfer-owner.'):
             # A transfer owner is an unresolved operation, never disposable data.
-            raise OpenVikingError('档案含未决迁移屏障', code='workflow_busy')
+            raise StorageError('档案含未决迁移屏障', code='workflow_busy')
         if len(parts) == 6 and parts[4] == 'events':
             from app.domain.events import LedgerEvent
             if value.get('schema_version') != '1.0.0' or not {'event_id', 'event_type', 'workflow_id', 'command_id', 'invocation_id', 'profile_id', 'episode_id', 'payload', 'config_versions'} <= set(value):

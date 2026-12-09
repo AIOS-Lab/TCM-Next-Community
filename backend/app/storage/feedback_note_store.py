@@ -8,28 +8,28 @@ from typing import Any, Dict, List, Optional
 
 from app.domain.feedback import FeedbackNoteIndexEntryModel, FeedbackNoteModel, canonical_json_rfc8785, sha256_hex
 from app.write_lock import serialized_write
-from app.storage.openviking_client import (
-    OpenVikingError,
-    OpenVikingUnavailable,
+from app.storage.local_document_store import (
+    StorageError,
+    StorageUnavailable,
     ResourceAlreadyExists,
     ResourceNotFound,
-    openviking_client,
+    local_document_client,
 )
-from app.storage.openviking_uri import openviking_uri, validate_id
+from app.storage.local_document_store import local_uri, validate_id
 
 
-class ContentConflictError(OpenVikingError):
+class ContentConflictError(StorageError):
     """同 ID 的不可变对象与请求内容不同。"""
 
 
-class NoteLimitExceededError(OpenVikingError):
+class NoteLimitExceededError(StorageError):
     """完整集合超过上限，不允许截断。"""
 
 
 class FeedbackNoteStore:
     def __init__(self, client=None, uri=None):
-        self.client = client or openviking_client
-        self.uri = uri or openviking_uri
+        self.client = client or local_document_client
+        self.uri = uri or local_uri
 
     def _read_object(self, uri: str) -> Dict[str, Any]:
         content = self.client.read_content(uri)
@@ -51,7 +51,7 @@ class FeedbackNoteStore:
             canonical_json_rfc8785(data)
             return data
         except (ValueError, TypeError, OverflowError) as exc:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "反馈资源内容无法验证", code="feedback_note_unavailable", uri=uri
             ) from exc
 
@@ -70,7 +70,7 @@ class FeedbackNoteStore:
             result = "idempotent_replay"
         verified = self._read_object(uri)
         if sha256_hex(canonical_json_rfc8785(verified)) != expected_hash:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "反馈资源写入后公开回读 hash 不一致",
                 code="feedback_note_unavailable", uri=uri,
             )
@@ -84,7 +84,7 @@ class FeedbackNoteStore:
             if uri != self.uri.feedback_note(note["feedback_id"]):
                 raise ValueError("注记 ID 与精确路径不一致")
         except (ValueError, TypeError, KeyError) as exc:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "反馈注记结构或路径无法验证", code="feedback_note_unavailable", uri=uri
             ) from exc
 
@@ -114,7 +114,7 @@ class FeedbackNoteStore:
         expected_ref = self.uri.feedback_note(entry["feedback_id"])
         note = self.get_feedback_note(entry["profile_id"], entry["feedback_id"])
         if note is None:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "索引对应注记不存在或不属于该档案", code="feedback_note_unavailable", uri=expected_ref
             )
         if (entry["note_ref"] != expected_ref
@@ -140,7 +140,7 @@ class FeedbackNoteStore:
         try:
             FeedbackNoteIndexEntryModel.model_validate(entry)
         except (ValueError, TypeError) as exc:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "反馈索引结构无法验证", code="feedback_note_unavailable", uri=index_uri
             ) from exc
         note = self.get_feedback_note(profile_id, feedback_id)
@@ -152,7 +152,7 @@ class FeedbackNoteStore:
             "operator_completed_at": note.get("operator_completed_at") if note else None,
         }
         if note is None or canonical_json_rfc8785(entry) != canonical_json_rfc8785(expected):
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "反馈索引与注记回读核验不一致", code="feedback_note_unavailable", uri=index_uri
             )
         return True
@@ -195,7 +195,7 @@ class FeedbackNoteStore:
                 seen.add(entry["feedback_id"])
             return data
         except (KeyError, TypeError, ValueError) as exc:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "反馈完成清单结构无法验证", code="feedback_note_unavailable", uri=uri
             ) from exc
 
@@ -241,7 +241,7 @@ class FeedbackNoteStore:
         self.client.write_content(uri, content, mode=mode, wait=False)
         verified = self._read_object(uri)
         if sha256_hex(canonical_json_rfc8785(verified)) != expected_hash:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "完成清单写入后公开回读 hash 不一致", code="feedback_note_unavailable", uri=uri
             )
         self._validate_manifest(verified, profile_id, uri)
@@ -269,7 +269,7 @@ class FeedbackNoteStore:
                     raise ValueError("命令存根响应与注记不一致")
             return data
         except (KeyError, TypeError, ValueError) as exc:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "完成反馈命令存根无法验证", code="feedback_note_unavailable", uri=uri
             ) from exc
 
@@ -296,7 +296,7 @@ class FeedbackNoteStore:
         except ResourceAlreadyExists:
             existing = self.load_complete_command(command_id)
             if existing is None:
-                raise OpenVikingUnavailable(
+                raise StorageUnavailable(
                     "命令存根存在但无法读取", code="feedback_note_unavailable", uri=uri
                 )
             if (existing["session_id"] != session_id
@@ -306,7 +306,7 @@ class FeedbackNoteStore:
             return {"result": "idempotent_replay", "record": existing, "uri": uri}
         verified = self._read_object(uri)
         if canonical_json_rfc8785(verified) != canonical_json_rfc8785(record):
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "命令存根写入后公开回读不一致", code="feedback_note_unavailable", uri=uri
             )
         return {"result": "prepared", "record": verified, "uri": uri}
@@ -316,7 +316,7 @@ class FeedbackNoteStore:
         uri = self.uri.feedback_complete_command(command_id)
         existing = self.load_complete_command(command_id)
         if existing is None:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "命令存根未准备，禁止先写业务后补存根", code="feedback_note_unavailable", uri=uri
             )
         updated = {**existing, "response": response}
@@ -325,7 +325,7 @@ class FeedbackNoteStore:
         self.client.write_content(uri, content, mode="replace", wait=False)
         verified = self._read_object(uri)
         if canonical_json_rfc8785(verified) != content:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "命令存根提交后公开回读不一致", code="feedback_note_unavailable", uri=uri
             )
         return {"result": "committed", "record": verified, "uri": uri}
@@ -351,7 +351,7 @@ class FeedbackNoteStore:
         manifest = self.load_feedback_manifest(profile_id)
         if manifest is None:
             if listed_ids:
-                raise OpenVikingUnavailable(
+                raise StorageUnavailable(
                     "存在索引条目但没有权威完成清单，无法证明完整",
                     code="feedback_note_unavailable", uri=index_dir,
                 )
@@ -364,7 +364,7 @@ class FeedbackNoteStore:
                 code="feedback_note_unavailable", uri=index_dir,
             )
         if {e["feedback_id"] for e in entries} != listed_ids:
-            raise OpenVikingUnavailable(
+            raise StorageUnavailable(
                 "权威清单与索引集合不一致，无法证明完整",
                 code="feedback_note_unavailable", uri=index_dir,
             )
@@ -374,12 +374,12 @@ class FeedbackNoteStore:
             feedback_id = entry["feedback_id"]
             note = self.get_feedback_note(profile_id, feedback_id)
             if note is None:
-                raise OpenVikingUnavailable(
+                raise StorageUnavailable(
                     "权威清单条目对应注记不可读，无法证明完整",
                     code="feedback_note_unavailable", uri=self.uri.feedback_note(feedback_id),
                 )
             if sha256_hex(canonical_json_rfc8785(note)) != entry["note_sha256"]:
-                raise OpenVikingUnavailable(
+                raise StorageUnavailable(
                     "注记内容与权威清单 hash 不一致",
                     code="feedback_note_unavailable", uri=self.uri.feedback_note(feedback_id),
                 )
@@ -388,7 +388,7 @@ class FeedbackNoteStore:
             try:
                 FeedbackNoteIndexEntryModel.model_validate(index_entry)
             except (ValueError, TypeError) as exc:
-                raise OpenVikingUnavailable(
+                raise StorageUnavailable(
                     "索引条目结构无法验证", code="feedback_note_unavailable", uri=index_uri
                 ) from exc
             if (index_entry["profile_id"] != profile_id
@@ -396,7 +396,7 @@ class FeedbackNoteStore:
                     or index_entry["note_ref"] != self.uri.feedback_note(feedback_id)
                     or index_entry["note_sha256"] != entry["note_sha256"]
                     or index_entry["operator_completed_at"] != entry["operator_completed_at"]):
-                raise OpenVikingUnavailable(
+                raise StorageUnavailable(
                     "索引条目与权威清单或注记不一致",
                     code="feedback_note_unavailable", uri=index_uri,
                 )

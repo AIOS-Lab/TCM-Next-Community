@@ -7,20 +7,20 @@ from app.storage.interfaces import (
     IOperatorProfileStore,
     RetrievalResult,
 )
-from app.storage.openviking_client import (
-    OpenVikingClient,
-    OpenVikingError,
-    OpenVikingInvalidRequest,
-    OpenVikingPermissionDenied,
-    OpenVikingUnavailable,
+from app.storage.local_document_store import (
+    LocalSQLiteClient,
+    StorageError,
+    StorageInvalidRequest,
+    StoragePermissionDenied,
+    StorageUnavailable,
     ResourceAlreadyExists,
     ResourceNotFound,
-    openviking_client,
+    local_document_client,
 )
-from app.storage.openviking_uri import (
-    OpenVikingURI,
+from app.storage.local_document_store import (
+    LocalURIBuilder,
     InvalidIdentifierError,
-    openviking_uri,
+    local_uri,
     validate_id,
 )
 from app.storage.fact_ledger_store import (
@@ -57,17 +57,17 @@ __all__ = [
     "IFactLedgerStore",
     "IOperatorProfileStore",
     "RetrievalResult",
-    "OpenVikingClient",
-    "OpenVikingError",
-    "OpenVikingInvalidRequest",
-    "OpenVikingPermissionDenied",
-    "OpenVikingUnavailable",
+    "LocalSQLiteClient",
+    "StorageError",
+    "StorageInvalidRequest",
+    "StoragePermissionDenied",
+    "StorageUnavailable",
     "ResourceAlreadyExists",
     "ResourceNotFound",
-    "openviking_client",
-    "OpenVikingURI",
+    "local_document_client",
+    "LocalURIBuilder",
     "InvalidIdentifierError",
-    "openviking_uri",
+    "local_uri",
     "validate_id",
     "FactLedgerStore",
     "PersistenceFailureError",
@@ -86,3 +86,11 @@ __all__ = [
     "ContentConflictError",
     "NoteLimitExceededError",
 ]
+
+from app.storage.sqlite_db import SQLiteDatabase, get_default_db, reset_default_db
+from app.storage.sqlite_stores import (SQLiteOperatorProfileStore, SQLiteFactLedgerStore, SQLiteInteractionAssetStore, operator_profile_store, fact_ledger_store, interaction_asset_store)
+from app.storage.local_document_store import extract_profile_id
+OperatorProfileStore = SQLiteOperatorProfileStore
+FactLedgerStore = SQLiteFactLedgerStore
+InteractionAssetStore = SQLiteInteractionAssetStore
+__all__ += ["SQLiteDatabase", "get_default_db", "reset_default_db", "SQLiteOperatorProfileStore", "SQLiteFactLedgerStore", "SQLiteInteractionAssetStore", "extract_profile_id"]

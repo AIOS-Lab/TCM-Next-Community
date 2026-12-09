@@ -4,8 +4,8 @@ from app.storage.deletion_local import read_bytes, sha, strict_json
 
 import logging
 
-from app.storage.openviking_client import OpenVikingError
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import StorageError
+from app.storage.local_document_store import validate_id
 from app.storage.profile_barrier import storage_exclusive, deleting, verified, read_optional
 from .outcome import empty_timings, digest_matches, ProfileDeleteOutcome, failure
 
@@ -52,7 +52,7 @@ class RecoveryMixin:
             if action == "release":
                 return self._release(pid, cid, principal, instance)
             return self._resume(pid, cid, principal, instance)
-        except OpenVikingError as exc:
+        except StorageError as exc:
             return failure(exc.code)
         except (ValueError, TypeError, KeyError):
             return failure("recovery_verification_required")
@@ -139,7 +139,7 @@ class RecoveryMixin:
                             batch_id, receipt["state"])
                 return ProfileDeleteOutcome("released", {**receipt, "state": "released",
                     "storage_released": receipt["state"] == "abandoned", "released_at": now})
-        except OpenVikingError as exc:
+        except StorageError as exc:
             return failure(exc.code)
         except (ValueError, TypeError, KeyError):
             return failure("recovery_verification_required")
@@ -229,7 +229,7 @@ class RecoveryMixin:
             released_owner = read_optional(self.client, owner_uri)
             verified(released_owner)
             if released_owner.get("state") != "released":
-                raise OpenVikingError("删除屏障释放回读失败", code="persistence_failed")
+                raise StorageError("删除屏障释放回读失败", code="persistence_failed")
             return ProfileDeleteOutcome("released", {"profile_id": pid, "command_id": cid, "state": "released",
                 "completed_count": 0, "total_count": len(selected), "storage_released": released_storage,
                 "released_at": now})
@@ -266,7 +266,7 @@ class RecoveryMixin:
                     return failure('recovery_verification_required')
                 self._validate_bundle(record, inventory, owner, progress)
                 return self._response(record, progress, "status")
-        except OpenVikingError as exc:
+        except StorageError as exc:
             if exc.code == 'forbidden':
                 # 无主体令牌不是"结果未知"，用 409 冒充会让调用方误以为命令仍在进行。
                 return failure('forbidden')

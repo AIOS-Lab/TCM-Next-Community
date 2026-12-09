@@ -23,9 +23,9 @@ from typing import Any, Dict, Optional
 
 from app.core.pending_draft_service import draft_lock
 from app.domain.command import WorkbenchDeleteRequest
-from app.storage import fact_ledger_store, openviking_client, openviking_uri
+from app.storage import fact_ledger_store, local_document_client, local_uri
 from app.storage.fact_ledger_store import DraftReadError, draft_read_error_body
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import validate_id
 
 CONFIRM_PHRASE = "DELETE-EPISODE"
 
@@ -63,7 +63,7 @@ def _command_dir(profile_id: str) -> str:
     命令记录必须保留用于幂等与中断恢复（SPEC §6.5：完成标识保留，健康内容不保留）。
     """
     return (
-        f"{openviking_uri.user_root}/profiles/"
+        f"{local_uri.user_root}/profiles/"
         f"{validate_id(profile_id, 'profile_id')}/delete-commands"
     )
 
@@ -76,7 +76,7 @@ def _write_delete_record(record: Dict[str, Any]) -> bool:
     """写入删除命令状态记录（公开 Adapter）。失败返回 False，绝不假成功。"""
     uri = _command_uri(record["profile_id"], record["command_id"])
     try:
-        openviking_client.upsert_content(
+        local_document_client.upsert_content(
             uri, json.dumps(record, ensure_ascii=False, sort_keys=True)
         )
         return True
@@ -88,14 +88,14 @@ def _load_scope_records(profile_id: str, episode_id: str) -> Dict[str, Dict[str,
     """按作用域回读全部删除命令状态；读不出即视为无记录（不假装正常）。"""
     records: Dict[str, Dict[str, Any]] = {}
     try:
-        uris = openviking_client.list_child_uris(_command_dir(profile_id))
+        uris = local_document_client.list_child_uris(_command_dir(profile_id))
     except Exception:  # noqa: BLE001 - 目录不存在或存储不可用
         return records
     for uri in uris or []:
         if not str(uri).endswith(".json"):
             continue
         try:
-            raw = openviking_client.read_content(uri)
+            raw = local_document_client.read_content(uri)
             record = json.loads(raw)
         except Exception:  # noqa: BLE001
             continue
@@ -258,8 +258,8 @@ class WorkbenchRecordService:
         self._inflight[key] = request.command_id
         try:
             fact_ledger_store.delete_pending_draft(profile_id, episode_id)
-            result = openviking_client.delete_recursive(
-                openviking_uri.episode_dir(profile_id, episode_id)
+            result = local_document_client.delete_recursive(
+                local_uri.episode_dir(profile_id, episode_id)
             )
         except Exception as exc:  # noqa: BLE001 - 删除失败必须留下可判定状态
             self._mark_partial(record, str(exc))

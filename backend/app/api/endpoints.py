@@ -43,11 +43,11 @@ from app.domain import (
 )
 from app.core.workbench_record_service import workbench_record_service
 from app.storage import (
-    OpenVikingError,
+    StorageError,
     ResourceNotFound,
     ResourceAlreadyExists,
-    openviking_client,
-    openviking_uri,
+    local_document_client,
+    local_uri,
     operator_profile_store,
     FeedbackNoteStore,
     ContentConflictError,

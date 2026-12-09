@@ -30,13 +30,13 @@ def find_project_root() -> Path:
         if not root.is_absolute():
             raise ValueError("TCM_PROJECT_ROOT 必须为已准备项目根的绝对路径")
         root = root.resolve()
-        if not root.is_dir() or not (root / "config" / "app_config.json").is_file():
+        if not root.is_dir():
             raise ValueError("TCM_PROJECT_ROOT 必须指向存在且包含 config/app_config.json 的项目根")
         return root
 
     curr = Path(__file__).resolve().parent
     for p in [curr] + list(curr.parents):
-        if (p / "config" / "app_config.json").exists() or (p / "AGENTS.md").exists():
+        if (p / "config" / "app_config.json").exists() or (p / "config" / "app_config.example.json").exists() or (p / "AGENTS.md").exists():
             return p
     return Path.cwd()
 
@@ -62,9 +62,9 @@ class ConfigValidationError(Exception):
 
 
 class ServerConfig(BaseModel):
-    host: str = Field(..., min_length=1)
-    port: int = Field(..., ge=1, le=65535)
-    port_range: str = Field(..., min_length=3)
+    host: str = Field(default="127.0.0.1", min_length=1)
+    port: int = Field(default=18000, ge=1, le=65535)
+    port_range: str = Field(default="18000-18010", min_length=3)
 
 
 class OpenVikingConfig(BaseModel):
@@ -151,17 +151,30 @@ class TraditionalUnits(BaseModel):
 
 
 class PromptsConfig(BaseModel):
-    substrate_file: str = Field(..., min_length=1)
-    substrate_version: str = Field(..., min_length=1)
-    role_prompt_version: str = Field(..., min_length=1)
-    task_prompt_version: str = Field(..., min_length=1)
-    output_schema_version: str = Field(..., min_length=1)
-    fact_projection_version: str = Field(..., min_length=1)
-    bundle_file: str = Field(
-        ...,
-        min_length=1,
-        description="Prompt 模板包清单路径（相对 config/prompts）；模板路径的唯一来源",
-    )
+    substrate_file: Optional[str] = None
+    bundle_file: Optional[str] = None
+    packs_dir: str = "data/prompt_packs"
+    active_pack: str = "community-standard"
+    substrate_version: str = "v1"
+    role_prompt_version: str = "v1"
+    task_prompt_version: str = "v1"
+    output_schema_version: str = "v1"
+    fact_projection_version: str = "v1"
+
+
+class StorageConfig(BaseModel):
+    engine: str = "sqlite"
+    data_dir: str = "./data"
+    db_filename: str = "local.db"
+
+
+class CommunityConfig(BaseModel):
+    max_profiles: int = Field(default=8, ge=1)
+
+
+class KnowledgeConfig(BaseModel):
+    demo_kb_dir: str = "data/demo_kb"
+    custom_kb_dir: str = "data/custom_kb"
 
 
 class AgentsConfig(BaseModel):
@@ -186,15 +199,19 @@ class AgentsConfig(BaseModel):
 
 
 class AppConfig(BaseModel):
-    app_name: str = Field(..., min_length=1)
-    version: str = Field(..., min_length=1)
-    server: ServerConfig
-    openviking: OpenVikingConfig
-    providers: Dict[str, ProviderItem]
+    app_name: str = Field(default="TCM-Next Community", min_length=1)
+    version: str = Field(default="0.1.0", min_length=1)
+    server: ServerConfig = Field(default_factory=ServerConfig)
+    openviking: Optional[OpenVikingConfig] = None
+    edition: str = "community"
+    storage: StorageConfig = Field(default_factory=StorageConfig)
+    community: CommunityConfig = Field(default_factory=CommunityConfig)
+    knowledge: KnowledgeConfig = Field(default_factory=KnowledgeConfig)
+    providers: Dict[str, ProviderItem] = Field(default_factory=dict)
     agents: AgentsConfig = Field(default_factory=AgentsConfig)
-    weights_and_measures: WeightsAndMeasures
+    weights_and_measures: WeightsAndMeasures = Field(default_factory=lambda: WeightsAndMeasures(liang_to_gram=15, qian_to_gram=3, standard="shanghan_lun_han_dynasty"))
     traditional_units: TraditionalUnits = Field(default_factory=TraditionalUnits)
-    prompts: PromptsConfig
+    prompts: PromptsConfig = Field(default_factory=PromptsConfig)
     prompt_pair_id: Optional[str] = None
     engineering_thresholds: Dict[str, Any] = Field(default_factory=dict)
 
@@ -292,12 +309,12 @@ class ConfigManager:
         - local 文件存放 CPA API Key 等本机凭据，已由 .gitignore 排除；
         - 覆盖采用深度合并，local 只需写变更字段。
         """
-        if not self.config_path.exists():
-            raise ConfigValidationError(str(self.config_path), "file", "配置文件不存在")
+        source = self.config_path
+        if not source.exists():
+            source = source.with_name("app_config.example.json")
 
         try:
-            content = self.config_path.read_text(encoding="utf-8")
-            raw_data = json.loads(content)
+            raw_data = json.loads(source.read_text(encoding="utf-8")) if source.exists() else {}
             local_path = self.config_path.with_name("app_config.local.json")
             if local_path.exists():
                 local_data = json.loads(local_path.read_text(encoding="utf-8"))

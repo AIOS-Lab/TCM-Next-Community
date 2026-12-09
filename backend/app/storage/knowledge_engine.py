@@ -9,8 +9,8 @@ L1 中医客观知识检索引擎实现（A.1 纠偏版）：
 from typing import Any, Dict, List, Optional
 
 from app.storage.interfaces import IKnowledgeEngine, RetrievalResult
-from app.storage.openviking_client import OpenVikingError, ResourceNotFound, openviking_client
-from app.storage.openviking_uri import openviking_uri
+from app.storage.local_document_store import StorageError, ResourceNotFound, local_document_client
+from app.storage.local_document_store import local_uri
 
 # 十八反经典规则对照表（双方不能同用）
 EIGHTEEN_INCOMPATIBILITIES = [
@@ -46,8 +46,8 @@ class KnowledgeEngine(IKnowledgeEngine):
     """知识引擎实现（确定性安全规则 + OpenViking 语义检索）"""
 
     def __init__(self, client=None, uri=None):
-        self.client = client or openviking_client
-        self.uri = uri or openviking_uri
+        self.client = client or local_document_client
+        self.uri = uri or local_uri
 
     # ---------------- 确定性安全规则（本地同步，绝不降级为检索） ----------------
 
@@ -96,7 +96,7 @@ class KnowledgeEngine(IKnowledgeEngine):
 
         try:
             hits = self.client.search(query.strip(), target_uri=self.uri.knowledge_root(), limit=limit)
-        except OpenVikingError as e:
+        except StorageError as e:
             return RetrievalResult(status="failure", items=[], error=str(e))
 
         if not hits:
@@ -111,7 +111,7 @@ class KnowledgeEngine(IKnowledgeEngine):
             citable_hits += 1
             try:
                 raw = self.client.read_content(uri)
-            except (ResourceNotFound, OpenVikingError):
+            except (ResourceNotFound, StorageError):
                 # 引用不存在则撤销，不得伪造引用（ADR-005 第七节.5）
                 continue
             if not raw.strip() or raw.lstrip().startswith("---\ndirectory:"):
@@ -154,7 +154,7 @@ class KnowledgeEngine(IKnowledgeEngine):
         try:
             self.client.write_content(uri, _json.dumps(content, ensure_ascii=False, sort_keys=True), mode="create", wait=False)
             return "created"
-        except OpenVikingError as e:
+        except StorageError as e:
             raise RuntimeError(f"知识 fixture 写入失败: {e}") from e
 
 

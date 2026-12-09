@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.http_helpers import _gate_model_call, ep
 from app.core.consult_service import consult_service
 from app.core.orchestrator import orchestrator
-from app.storage import OpenVikingError
+from app.storage import StorageError
 
 
 router = APIRouter()
@@ -22,7 +22,7 @@ logger = logging.getLogger('app.api.endpoints')
 
 def _analysis_scope(profile_id, episode_id, workflow_id):
     from app.core.security import get_current_principal_id
-    from app.storage.openviking_uri import validate_id
+    from app.storage.local_document_store import validate_id
 
     principal_id = get_current_principal_id()
     if not principal_id:
@@ -61,7 +61,7 @@ def _read_round_discussion_record(target):
         if check_round_sealed(scope['profile_id'], scope['episode_id'], scope['workflow_id']):
             return None
     except ConfirmStageError as exc:
-        raise OpenVikingError('本轮归档状态不可核验', code='recovery_verification_required') from exc
+        raise StorageError('本轮归档状态不可核验', code='recovery_verification_required') from exc
     return record
 
 
@@ -69,7 +69,7 @@ def _read_round_discussion_record(target):
 def read_workbench_consult_history(profile_id: str, episode_id: str, workflow_id: str,
                                    run_id: Optional[str] = None, generation: Optional[int] = Query(None, ge=1)):
     from app.core.analysis_runs import analysis_runs
-    from app.storage.openviking_uri import validate_id
+    from app.storage.local_document_store import validate_id
 
     scope = ep('_analysis_scope', _analysis_scope)(profile_id, episode_id, workflow_id)
     if run_id is not None:
@@ -88,8 +88,8 @@ def read_workbench_consult_history(profile_id: str, episode_id: str, workflow_id
             record = max((effective if run_id is None else []) or matches, key=lambda row: row['control_version'])
             items = ep('consult_service', consult_service).round_store.items({**scope, 'run_id': record['run_id'],
                                                         'generation': record['generation']})
-    except (OpenVikingError, ValueError, KeyError, OSError) as exc:
-        if isinstance(exc, OpenVikingError) and exc.code in {'profile_deleted', 'deleting'}:
+    except (StorageError, ValueError, KeyError, OSError) as exc:
+        if isinstance(exc, StorageError) and exc.code in {'profile_deleted', 'deleting'}:
             raise HTTPException(404, detail={'code': 'run_not_found'}) from exc
         raise HTTPException(503, detail={'code': 'recovery_verification_required'}) from exc
     return JSONResponse({'items': items}, headers={'Cache-Control': 'no-store'})
@@ -100,7 +100,7 @@ async def _post_analysis_action(run_id, payload, action):
     from app.core.analysis_runs import analysis_runs
     from app.core.confirm_stage_service import ConfirmStageError, check_round_sealed
     from app.core.intake_flow import execute_analysis_action, _run_failure
-    from app.storage.openviking_uri import validate_id
+    from app.storage.local_document_store import validate_id
 
     required = {'profile_id', 'episode_id', 'workflow_id', 'command_id'}
     versions = {'generation', 'expected_seq'}
@@ -139,7 +139,7 @@ async def _post_analysis_action(run_id, payload, action):
             return gate
     try:
         work, snapshot, replay = analysis_runs.admit_action(scope, run_id, action, payload, validate)
-    except (OpenVikingError, ConfirmStageError) as exc:
+    except (StorageError, ConfirmStageError) as exc:
         raise HTTPException(503, detail={'code': 'recovery_verification_required'}) from exc
     except ValueError as exc:
         code = str(exc)
@@ -205,7 +205,7 @@ async def read_analysis_run(profile_id: str, episode_id: str, workflow_id: str,
         events = await run_in_threadpool(analysis_runs.store.replay, **scope, run_id=snapshot['run_id'],
                                          after_seq=after_seq, last_event_id=last_event_id)
         return JSONResponse({'run': snapshot, 'events': events}, headers={'Cache-Control': 'no-store'})
-    except OpenVikingError as exc:
+    except StorageError as exc:
         if exc.code == 'profile_deleted':
             raise HTTPException(404, detail={'code': 'run_not_found'}) from exc
         raise HTTPException(503, detail={'code': 'recovery_verification_required'}) from exc
@@ -233,7 +233,7 @@ async def cancel_analysis_run(run_id: str, payload: AnalysisCancelPayload):
     except ValueError as exc:
         code = str(exc)
         raise HTTPException(404 if code == 'run_not_found' else 409, detail={'code': code}) from exc
-    except OpenVikingError as exc:
+    except StorageError as exc:
         if exc.code == 'profile_deleted':
             raise HTTPException(404, detail={'code': 'run_not_found'}) from exc
         raise HTTPException(503, detail={'code': 'recovery_verification_required'}) from exc
@@ -260,7 +260,7 @@ async def get_workbench_stream(
             initial = await run_in_threadpool(analysis_runs.store.replay, **scope, run_id=run_id, last_event_id=cursor)
             if not initial and not await run_in_threadpool(analysis_runs.get_snapshot, **scope, run_id=run_id):
                 raise HTTPException(404, detail={'code': 'run_not_found'})
-        except OpenVikingError as exc:
+        except StorageError as exc:
             if exc.code == 'profile_deleted':
                 raise HTTPException(404, detail={'code': 'run_not_found'}) from exc
             raise HTTPException(503, detail={'code': 'recovery_verification_required'}) from exc
@@ -284,7 +284,7 @@ async def get_workbench_stream(
                 await asyncio.sleep(0.75)
                 try:
                     batch = await run_in_threadpool(analysis_runs.store.replay, **scope, run_id=run_id, last_event_id=last_id)
-                except OpenVikingError:
+                except StorageError:
                     return
 
         return StreamingResponse(events(), media_type='text/event-stream',

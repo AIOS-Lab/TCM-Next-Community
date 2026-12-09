@@ -12,16 +12,16 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from app.core.config_manager import PROJECT_ROOT
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 from app.domain.events import LedgerEvent, content_hash, now_millis, strip_volatile
 from app.storage.interfaces import IFactLedgerStore
-from app.storage.openviking_client import (
-    OpenVikingError,
+from app.storage.local_document_store import (
+    StorageError,
     ResourceAlreadyExists,
     ResourceNotFound,
-    openviking_client,
+    local_document_client,
 )
-from app.storage.openviking_uri import openviking_uri
+from app.storage.local_document_store import local_uri
 from app.write_lock import serialized_write
 
 # 本地应急 spool：仅暂存待重放记录，不是业务账本
@@ -63,8 +63,8 @@ class FactLedgerStore(IFactLedgerStore):
     """不可变事实账本适配器（OpenViking Adapter 实现）"""
 
     def __init__(self, client=None, uri=None, pending_file: Path = PENDING_EVENTS_FILE):
-        self.client = client or openviking_client
-        self.uri = uri or openviking_uri
+        self.client = client or local_document_client
+        self.uri = uri or local_uri
         self.pending_file = pending_file
 
     # ---------------- 内部工具 ----------------
@@ -109,7 +109,7 @@ class FactLedgerStore(IFactLedgerStore):
             return "created"
         except ResourceAlreadyExists:
             return self._resolve_existing(uri, content)
-        except OpenVikingError as e:
+        except StorageError as e:
             self._write_pending(uri, "create", content, e.code)
             raise PersistenceFailureError(
                 f"OpenViking 写入失败，事件 [{event.event_id}] 已转入待重放队列，不可视为已归档: {e}"
@@ -163,7 +163,7 @@ class FactLedgerStore(IFactLedgerStore):
                 seen.add(event.event_id)
                 events.append(event)
             return _sorted_events(events)
-        except (OpenVikingError, ValueError, TypeError) as error:
+        except (StorageError, ValueError, TypeError) as error:
             raise PersistenceFailureError(
                 f"事件枚举或回读核验失败，不得覆盖投影: {error}", queued=False
             ) from error
@@ -177,7 +177,7 @@ class FactLedgerStore(IFactLedgerStore):
         content = json.dumps(snapshot, ensure_ascii=False, sort_keys=True)
         try:
             self.client.upsert_content(uri, content)
-        except OpenVikingError as e:
+        except StorageError as e:
             self._write_pending(uri, "replace", content, e.code)
             raise PersistenceFailureError(f"投影写入失败，已进入待重建: {e}") from e
 
@@ -192,7 +192,7 @@ class FactLedgerStore(IFactLedgerStore):
             return snapshot
         except ResourceNotFound:
             return None
-        except (OpenVikingError, ValueError, TypeError) as error:
+        except (StorageError, ValueError, TypeError) as error:
             raise PersistenceFailureError(
                 f"投影回读核验失败，不得覆盖投影: {error}", queued=False
             ) from error
@@ -221,7 +221,7 @@ class FactLedgerStore(IFactLedgerStore):
             if content_hash(strip_volatile(json.loads(existing))) == content_hash(strip_volatile(record)):
                 return "idempotent_replay"
             raise PersistenceFailureError(f"记录冲突：{uri} 已存在且内容不同", queued=False)
-        except OpenVikingError as e:
+        except StorageError as e:
             self._write_pending(uri, "create", content, e.code)
             raise PersistenceFailureError(f"记录写入失败并已进入待重放队列: {e}") from e
 
@@ -230,7 +230,7 @@ class FactLedgerStore(IFactLedgerStore):
             return json.loads(self.client.read_content(uri))
         except ResourceNotFound:
             return None
-        except OpenVikingError:
+        except StorageError:
             return None
 
     # ---------------- 待确认方剂草稿（2026-09-21 SPEC §4，可 replace 读模型） ----------------
@@ -246,7 +246,7 @@ class FactLedgerStore(IFactLedgerStore):
         content = json.dumps(draft, ensure_ascii=False, sort_keys=True)
         try:
             self.client.upsert_content(uri, content)
-        except OpenVikingError as e:
+        except StorageError as e:
             self._write_pending(uri, "replace", content, e.code)
             raise PersistenceFailureError(f"待确认草稿写入失败，不得视为已保存: {e}") from e
 
@@ -255,7 +255,7 @@ class FactLedgerStore(IFactLedgerStore):
 
         求值顺序固定（合同 §2.2）：
           ① 精确 404 → None，这是「不存在」的唯一判据；
-          ② 其它 OpenVikingError → DraftReadError("draft_read_failed")；
+          ② 其它 StorageError → DraftReadError("draft_read_failed")；
           ③ JSON 无法解析 → DraftReadError("draft_corrupt")；
           ④ 顶层非对象 → DraftReadError("draft_shape_invalid")；
           ⑤ 对象内 scope 与 URI 不一致 → DraftReadError("draft_scope_mismatch")；
@@ -268,7 +268,7 @@ class FactLedgerStore(IFactLedgerStore):
             raw = self.client.read_content(uri)
         except ResourceNotFound:
             return None
-        except OpenVikingError as e:
+        except StorageError as e:
             raise DraftReadError("draft_read_failed", f"草稿读取依赖不可用: {e}") from e
         try:
             obj = json.loads(raw)
@@ -292,7 +292,7 @@ class FactLedgerStore(IFactLedgerStore):
         uri = self.uri.pending_draft(profile_id, episode_id)
         try:
             return self.client.delete_content(uri)
-        except OpenVikingError as e:
+        except StorageError as e:
             raise PersistenceFailureError(f"待确认草稿删除失败，不得视为已弃用: {e}") from e
 
 

@@ -5,8 +5,8 @@ from app.core.context_assembler import ContextAssemblerError
 from app.core.preflight import CONTEXT_REALITY, preflight_gate
 from app.domain.enums import ChannelType
 from app.storage.analysis_run_store import now_ms
-from app.storage.openviking_client import OpenVikingError
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import StorageError
+from app.storage.local_document_store import validate_id
 from app.write_lock import serialized_write
 
 
@@ -69,7 +69,7 @@ class RoundDiscussionMixin:
             if replay is not None:
                 return replay
             snapshot = self.round_snapshot_reader(scope)
-        except (OpenVikingError, ValueError, OSError):
+        except (StorageError, ValueError, OSError):
             return unavailable
         if snapshot is None:
             return unavailable
@@ -112,7 +112,7 @@ class RoundDiscussionMixin:
             sanitize_payload_prescription_content(public)
             assert_no_prescription_fields(public)
             return self._save_round_reply(scope, snapshot, payload, public)
-        except (ContextAssemblerError, ModelSeatFailure, ConsultError, OpenVikingError, ValueError, OSError):
+        except (ContextAssemblerError, ModelSeatFailure, ConsultError, StorageError, ValueError, OSError):
             return unavailable
         finally:
             with self._round_lock:

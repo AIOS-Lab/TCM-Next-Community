@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from app.domain.enums import EventType, FactSource, FactStatus
 from app.domain.events import ConfigVersions, LedgerEvent, content_hash, now_millis
-from app.storage import PersistenceFailureError, ResourceNotFound, fact_ledger_store, openviking_uri
+from app.storage import PersistenceFailureError, ResourceNotFound, fact_ledger_store, local_uri
 from app.write_lock import serialized_write
 
 PROJECTION_VERSION = 1
@@ -41,7 +41,7 @@ class LedgerWriter:
 
     def __init__(self, store=None, uri=None):
         self.store = store or fact_ledger_store
-        self.uri = uri or openviking_uri
+        self.uri = uri or local_uri
 
     # ---------------- 事件创建 ----------------
 

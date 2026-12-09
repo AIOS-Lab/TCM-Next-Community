@@ -35,7 +35,7 @@ from app.core.orchestrator import orchestrator
 from app.core.pending_draft_service import pending_draft_service
 from app.core.workbench_record_service import workbench_record_service
 from app.domain import CommandRequest, CommandStatus, ConfirmRequest
-from app.storage import OpenVikingError
+from app.storage import StorageError
 
 
 router = APIRouter()
@@ -49,7 +49,7 @@ async def read_invocation(run_id: str):
 
     try:
         record = await run_in_threadpool(ep('invocation_store', invocation_store).read, run_id)
-    except OpenVikingError:
+    except StorageError:
         return ep('_feedback_error', _feedback_error)(503, "dependency_unready", "运行记录无法公开读取")
     if record is None:
         return ep('_feedback_error', _feedback_error)(404, "resource_not_found", "运行记录不存在")
@@ -71,7 +71,7 @@ async def read_workbench_command_status(cmd: CommandRequest):
         return ep('_feedback_error', _feedback_error)(422, "validation_failed", "需要原命令完整冻结引用")
     except FeedbackSessionError as exc:
         return ep('_feedback_error', _feedback_error)(exc.status_code, exc.code, str(exc))
-    except OpenVikingError:
+    except StorageError:
         return ep('_feedback_error', _feedback_error)(503, "dependency_unready", "持久终态无法公开读取，保留原命令")
 
 
@@ -90,14 +90,14 @@ async def post_workbench_command(cmd: CommandRequest):
                     await run_in_threadpool(lookup('_ensure_invocation_recorded', _ensure_invocation_recorded), cmd)
                 except FeedbackSessionError as exc:
                     return lookup('_feedback_error', _feedback_error)(exc.status_code, exc.code, str(exc))
-                except OpenVikingError:
+                except StorageError:
                     return lookup('_feedback_error', _feedback_error)(503, "dependency_unready", "运行标识无法公开回读，禁止重新计算")
                 return replay
         except ValidationError:
             return lookup('_feedback_error', _feedback_error)(422, "frozen_input_ref_required_or_invalid", "请先重新核对并确认本轮复诊信息，再开始分析")
         except FeedbackSessionError as exc:
             return lookup('_feedback_error', _feedback_error)(exc.status_code, exc.code, str(exc))
-        except OpenVikingError:
+        except StorageError:
             return lookup('_feedback_error', _feedback_error)(503, "dependency_unready", "受理记录无法公开读取，禁止重新计算")
     gate = lookup('_gate_model_call', _gate_model_call)("analysis")
     if gate is not None:
@@ -116,7 +116,7 @@ async def post_workbench_command(cmd: CommandRequest):
             return lookup('_feedback_error', _feedback_error)(exc.status_code, exc.code, str(exc))
         except AdmissionConflict as exc:
             return lookup('_feedback_error', _feedback_error)(409, exc.code, str(exc))
-        except OpenVikingError as exc:
+        except StorageError as exc:
             if exc.code in ("workflow_busy", "recovery_verification_required", "episode_id_conflict"):
                 return lookup('_feedback_error', _feedback_error)(409, exc.code, str(exc))
             return lookup('_feedback_error', _feedback_error)(503, "dependency_unready", "受理状态无法公开核验，禁止重新计算，须核验")
@@ -160,7 +160,7 @@ async def post_workbench_command(cmd: CommandRequest):
                             lookup('orchestrator', orchestrator).sessions[cmd.workflow_id], resp, follow_up_receipt_verified=True,
                         )
                         response = lookup('_respond', _respond)(resp)
-                except (OpenVikingError, FeedbackSessionError) as exc:
+                except (StorageError, FeedbackSessionError) as exc:
                     logger.exception("[follow-up] 终态已产生但运行标识/会话推进未固定 command=%s", cmd.command_id)
                     return lookup('_feedback_error', _feedback_error)(503, "recovery_verification_required", "分析结果已产生但原响应未固定，禁止重新计算，须核验")
             return lookup('_mark_entitlement', _mark_entitlement)(response)
@@ -177,7 +177,7 @@ async def post_workbench_command(cmd: CommandRequest):
             # 但必须留 ERROR 供对账，不能静默当作已登记。
             try:
                 await run_in_threadpool(lookup('_record_invocation', _record_invocation), cmd, json.loads(response.body), None)
-            except (OpenVikingError, FeedbackSessionError) as exc:
+            except (StorageError, FeedbackSessionError) as exc:
                 logger.error("[invocation] 首诊运行标识登记失败 command=%s error=%s", cmd.command_id, exc)
         return lookup('_mark_entitlement', _mark_entitlement)(response)
 
@@ -197,7 +197,7 @@ async def post_workbench_analysis_invalidate(payload: Dict[str, Any]):
         return JSONResponse(status_code=200, content=result)
     except InvalidationError as exc:
         return JSONResponse(status_code=exc.status_code, content={"code": exc.code, "message": exc.message})
-    except OpenVikingError:
+    except StorageError:
         return JSONResponse(status_code=503, content={"code": "invalidation_verification_required"})
 
 
@@ -310,7 +310,7 @@ def _attach_feedback_session(body: Dict[str, Any]) -> Dict[str, Any]:
             draft["feedback_session_id"] = None
             if len(matches) > 1:
                 logger.error("[draft] 同一 workflow 存在多个复诊会话 workflow=%s", workflow_id)
-    except OpenVikingError as exc:
+    except StorageError as exc:
         logger.warning("[draft] 复诊会话句柄解析失败 workflow=%s error=%s", workflow_id, exc)
         draft["feedback_session_id"] = None
     return body

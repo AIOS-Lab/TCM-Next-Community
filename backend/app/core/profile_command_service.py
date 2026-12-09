@@ -12,7 +12,7 @@ import time
 import uuid
 
 from app.domain.feedback import canonical_json_rfc8785, sha256_hex
-from app.storage.openviking_client import OpenVikingError, ResourceNotFound
+from app.storage.local_document_store import StorageError, ResourceNotFound
 from app.write_lock import SIDECAR_WRITE_LOCK
 from app.storage.episode_publication import public_episode, read_object, validate_command_record
 from app.storage.profile_store import ARCHIVE_STATE_UNFINISHED
@@ -35,13 +35,13 @@ class ProfileCommandService:
         except ResourceNotFound:
             return None
         except (ValueError, TypeError) as exc:
-            raise OpenVikingError("命令存根不可解析", code="persistence_failed", uri=uri) from exc
+            raise StorageError("命令存根不可解析", code="persistence_failed", uri=uri) from exc
 
     def _save(self, uri, record, mode):
         content = json.dumps(record, ensure_ascii=False, sort_keys=True, allow_nan=False)
         self.store.client.write_content(uri, content, mode=mode, wait=False)
         if self._read(uri) != record:
-            raise OpenVikingError("命令存根公开回读不一致", code="persistence_failed", uri=uri)
+            raise StorageError("命令存根公开回读不一致", code="persistence_failed", uri=uri)
 
     @staticmethod
     def _seal(record):
@@ -82,10 +82,10 @@ class ProfileCommandService:
                                if record["action"] == "create_episode" else self.store.get_profile(record["profile_id"]))
                     owner = self._read(self.store.uri.profile_command(f"target-{record['profile_id']}"))
                     if current is None or current.get("profile_id") != record["profile_id"] or owner is None or (owner["command_id"] == cid and current != record["planned_record"]):
-                        raise OpenVikingError("已提交命令业务归属不可证明", code="persistence_failed")
+                        raise StorageError("已提交命令业务归属不可证明", code="persistence_failed")
                     return record["http_status"], copy.deepcopy(record["response_body"]), True
                 if record.get("state") != "prepared":
-                    raise OpenVikingError("命令存根状态不可恢复", code="persistence_failed")
+                    raise StorageError("命令存根状态不可恢复", code="persistence_failed")
             else:
                 # owner 只绑定原请求摘要。尚无 prepared 时业务必未写、也未返回成功，
                 # 可重建时间；一旦 prepared 存在，必须复用其完整计划与时间，不能重造。
@@ -115,7 +115,7 @@ class ProfileCommandService:
         v2 = record["schema_version"] == "profile_command.v2"
         if record["state"] == "committed":
             if current != planned:
-                raise OpenVikingError("已发布病程元数据缺失或不匹配", code="persistence_failed")
+                raise StorageError("已发布病程元数据缺失或不匹配", code="persistence_failed")
             self.store.get_episode(pid, eid)
             self.store.set_archive_state(pid, ARCHIVE_STATE_UNFINISHED)
             return record["http_status"], copy.deepcopy(record["response_body"]), True
@@ -133,7 +133,7 @@ class ProfileCommandService:
             just_crossed = False
             if record["publication_phase"] == "preparing":
                 if current is not None:
-                    raise OpenVikingError("准备阶段出现未授权元数据", code="persistence_failed")
+                    raise StorageError("准备阶段出现未授权元数据", code="persistence_failed")
                 self.store.prepare_episode_directories(pid, eid)
                 record = self._seal({**record, "publication_phase": "publishing"})
                 self._save(uri, record, "replace")
@@ -160,21 +160,21 @@ class ProfileCommandService:
         owner = self._read(target)
         cid = record["command_id"]
         if check_only and owner is None:
-            raise OpenVikingError("已提交命令缺少目标链", code="persistence_failed")
+            raise StorageError("已提交命令缺少目标链", code="persistence_failed")
         if owner is not None:
             fields = {"schema_version", "profile_id", "command_id", "request_hash", "storage_scope", "record_sha256"}
             if not isinstance(owner, dict) or set(owner) != fields or owner.get("schema_version") != "profile_command_target.v1" or owner.get("profile_id") != record["profile_id"] or owner.get("storage_scope") != self.store.uri.user_root or not isinstance(owner.get("command_id"), str) or owner != self._seal(owner):
-                raise OpenVikingError("持久目标屏障损坏", code="persistence_failed")
+                raise StorageError("持久目标屏障损坏", code="persistence_failed")
             previous = self._read(self.store.uri.profile_command(owner["command_id"]))
             if previous is None and allow_missing_current and owner["command_id"] == cid and owner["request_hash"] == record["request_hash"]:
                 return
             self._validate_record(previous, owner["command_id"], record["profile_id"])
             if previous["request_hash"] != owner["request_hash"]:
-                raise OpenVikingError("持久目标与命令摘要不一致", code="persistence_failed")
+                raise StorageError("持久目标与命令摘要不一致", code="persistence_failed")
             if owner["command_id"] != cid and previous["state"] != "committed":
                 raise ProfileCommandError("workflow_busy", "该档案存在未完成持久命令，请先恢复原命令")
             if owner["command_id"] == cid and owner["request_hash"] != record["request_hash"]:
-                raise OpenVikingError("当前命令屏障摘要不一致", code="persistence_failed")
+                raise StorageError("当前命令屏障摘要不一致", code="persistence_failed")
         if not check_only and (owner is None or owner["command_id"] != cid):
             self._save(target, self._seal({"schema_version": "profile_command_target.v1",
                 "profile_id": record["profile_id"], "command_id": cid,

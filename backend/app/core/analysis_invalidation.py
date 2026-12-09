@@ -4,8 +4,8 @@ from typing import Any, Dict, Optional
 
 from app.domain.enums import EncounterState
 from app.domain.feedback import canonical_json_rfc8785, sha256_hex
-from app.storage.openviking_client import OpenVikingError, ResourceAlreadyExists, ResourceNotFound
-from app.storage.openviking_uri import InvalidIdentifierError, validate_id
+from app.storage.local_document_store import StorageError, ResourceAlreadyExists, ResourceNotFound
+from app.storage.local_document_store import InvalidIdentifierError, validate_id
 from app.storage.profile_barrier import strict_json
 from app.write_lock import serialized_write
 
@@ -24,10 +24,10 @@ def _request_hash(payload: Dict[str, Any]) -> str:
 
 class AnalysisInvalidationService:
     def __init__(self, client=None, uri=None):
-        from app.storage.openviking_client import openviking_client
-        from app.storage.openviking_uri import openviking_uri
-        self.client = client or openviking_client
-        self.uri = uri or openviking_uri
+        from app.storage.local_document_store import local_document_client
+        from app.storage.local_document_store import local_uri
+        self.client = client or local_document_client
+        self.uri = uri or local_uri
 
     def _scope(self, payload: Dict[str, Any]) -> Dict[str, str]:
         return {key: str(payload[key]) for key in ("profile_id", "episode_id", "workflow_id")}
@@ -72,7 +72,7 @@ class AnalysisInvalidationService:
             raw = self.client.read_content(uri)
         except ResourceNotFound:
             return None
-        except OpenVikingError as exc:
+        except StorageError as exc:
             raise InvalidationError("invalidation_verification_required", "作废状态不可核验", 503) from exc
         try:
             record = strict_json(raw)
@@ -135,7 +135,7 @@ class AnalysisInvalidationService:
             self._verify_candidate(session, scope, payload)
         except (ConfirmStageError, DraftReadError) as exc:
             raise InvalidationError("invalidation_verification_required", "终审占用或候选草稿不可核验", 503) from exc
-        except OpenVikingError as exc:
+        except StorageError as exc:
             if exc.code in {"profile_deleted", "deleting"}:
                 raise InvalidationError("stale_analysis_input", "档案已删除或正在删除") from exc
             raise InvalidationError("invalidation_verification_required", "终审占用或候选状态不可核验", 503) from exc
@@ -154,7 +154,7 @@ class AnalysisInvalidationService:
             if existing == record:
                 return {"result": "invalidated", "input_snapshot_id": input_snapshot_id}
             raise InvalidationError("idempotency_conflict", "同一冻结输入已有不同作废命令")
-        except OpenVikingError as exc:
+        except StorageError as exc:
             raise InvalidationError("invalidation_verification_required", "作废写入未确认", 503) from exc
         verified = self._read_uri(uri)
         if verified != record:
@@ -206,7 +206,7 @@ class AnalysisInvalidationService:
             children = self.client.list_children_strict(directory)
         except ResourceNotFound:
             return None
-        except OpenVikingError as exc:
+        except StorageError as exc:
             raise InvalidationError("invalidation_verification_required", "作废记录枚举失败", 503) from exc
         for child in children:
             uri = child.get("uri") if isinstance(child, dict) else None

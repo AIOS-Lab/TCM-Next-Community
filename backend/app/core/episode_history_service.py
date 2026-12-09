@@ -10,8 +10,8 @@ from app.domain.enums import EventType
 from app.domain.events import LedgerEvent
 from app.storage.fact_ledger_store import fact_ledger_store, FactLedgerStore
 from app.storage.profile_store import operator_profile_store, OperatorProfileStore
-from app.storage.openviking_client import ResourceNotFound, OpenVikingError
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import ResourceNotFound, StorageError
+from app.storage.local_document_store import validate_id
 
 
 def candidate_reference(generation_id, inference_record, review_record):
@@ -27,7 +27,7 @@ def candidate_reference(generation_id, inference_record, review_record):
 
 
 def _unavailable(message):
-    return OpenVikingError(message, code="history_unavailable")
+    return StorageError(message, code="history_unavailable")
 
 
 def _cpm_view(items) -> list:
@@ -71,7 +71,7 @@ class EpisodeHistoryService:
             if scope:
                 raise ResourceNotFound("作用域不存在", code="scope_not_found", uri=uri) from error
             raise _unavailable("历史引用记录缺失") from error
-        except (OpenVikingError, ValueError, TypeError) as error:
+        except (StorageError, ValueError, TypeError) as error:
             raise _unavailable("历史记录不可读取或损坏") from error
 
     def get_events_strict(self, profile_id, episode_id, *, missing_directory_is_empty=False):
@@ -103,7 +103,7 @@ class EpisodeHistoryService:
                 seen.add(event.event_id)
                 events.append(event)
             return sorted(events, key=lambda e: (e.timestamp, e.event_id))
-        except (OpenVikingError, ValueError, TypeError) as error:
+        except (StorageError, ValueError, TypeError) as error:
             raise _unavailable("历史事件枚举或完整性核验失败") from error
 
     def resolve_candidate(self, profile_id, episode_id, workflow_id, ref, events=None):
@@ -182,7 +182,7 @@ class EpisodeHistoryService:
                 if record.get(field) is not None:
                     target[field] = record[field]
             return inference, verdict
-        except (OpenVikingError, ValueError, TypeError, AttributeError) as error:
+        except (StorageError, ValueError, TypeError, AttributeError) as error:
             raise _unavailable("候选引用完整性核验失败") from error
 
     def _can_publish_round(self, profile_id, episode_id, confirm) -> bool:
@@ -335,7 +335,7 @@ class EpisodeHistoryService:
                             or any(not isinstance(item, dict) or not isinstance(item.get("key"), str)
                                    or item.get("state") not in ("observed", "denied", "unknown", "unobserved")
                                    for item in current + primary["capture_history"])):
-                        raise OpenVikingError("新合同历史投影缺少必需第一步或四诊快照", code="history_projection_incomplete")
+                        raise StorageError("新合同历史投影缺少必需第一步或四诊快照", code="history_projection_incomplete")
                 if primary and isinstance(primary.get("step1_intake"), dict) and isinstance(primary.get("capture_current"), list):
                     current = copy.deepcopy(primary["capture_current"])
                     by_key = {item["key"]: i for i, item in enumerate(current)}

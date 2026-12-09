@@ -7,6 +7,7 @@ FastAPI Sidecar 入口文件：
 
 from contextlib import asynccontextmanager
 import os
+import logging
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -32,8 +33,8 @@ def _verify_prompt_bundle() -> None:
     try:
         snap = load_bundle()
     except PromptBundleError as e:
-        print(f"[startup][FATAL] Prompt 模板包校验失败，拒绝带病启动: {e.to_dict()}")
-        raise
+        logging.getLogger(__name__).warning(f"[startup][WARNING] Prompt 模板包校验失败，本次启动继续，提示词功能暂不可用: {e.to_dict()}")
+        return
     print(
         f"[startup] Prompt 模板包校验通过: id={snap.id} version={snap.version} "
         f"模板={len(snap.templates)} 路由={len(snap.routes)}"
@@ -115,6 +116,14 @@ async def root():
         "docs_url": "/docs",
         "health_url": "/api/v1/system/health",
     }
+
+
+@app.get("/health")
+async def health():
+    from app.storage.sqlite_db import get_default_db
+    with get_default_db().transaction() as conn:
+        version = conn.execute("SELECT value FROM meta_info WHERE key='schema_version'").fetchone()[0]
+    return {"status": "ok", "storage": "sqlite", "schema_version": version}
 
 
 if __name__ == "__main__":

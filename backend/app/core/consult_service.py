@@ -42,8 +42,8 @@ from app.domain.enums import ChannelType
 from app.storage import fact_ledger_store
 from app.storage.fact_ledger_store import DraftReadError, draft_read_error_body
 from app.storage.analysis_run_store import now_ms
-from app.storage.openviking_client import OpenVikingError
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import StorageError
+from app.storage.local_document_store import validate_id
 from app.storage.round_consult_store import RoundConsultStore
 from app.write_lock import serialized_write
 

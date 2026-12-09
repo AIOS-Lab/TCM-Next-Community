@@ -20,7 +20,7 @@ from app.domain import (
     StateTransitionError,
 )
 from app.storage import PersistenceFailureError
-from app.storage.openviking_client import OpenVikingError
+from app.storage.local_document_store import StorageError
 from app.write_lock import serialized_write
 
 
@@ -361,7 +361,7 @@ class ScopeMixin:
         except StateTransitionError as e:
             logger.error(f"[Orchestrator] StateTransitionError on command {cmd.command_id}: {e}", exc_info=True)
             return self._conflict(session, cmd, e)
-        except OpenVikingError:
+        except StorageError:
             # 历史依赖失败交给 API 错误映射，不得冒充模型失败或返回旧候选。
             raise
         except Exception:

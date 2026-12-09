@@ -18,7 +18,7 @@ from app.core.profile_command_service import ProfileCommandError, ProfileCommand
 from app.core.profile_deletion_service import preview_profile_deletion, profile_deletion_service
 from app.domain.feedback import Id, canonical_json_rfc8785, sha256_hex
 from app.storage import (
-    OpenVikingError,
+    StorageError,
     ResourceAlreadyExists,
     ResourceNotFound,
     operator_profile_store,
@@ -33,7 +33,7 @@ async def list_profiles():
     try:
         profiles = await run_in_threadpool(ep('operator_profile_store', operator_profile_store).list_profiles)
         return [{key: value for key, value in profile.items() if key != "phone"} for profile in profiles]
-    except OpenVikingError:
+    except StorageError:
         return ep('_feedback_error', _feedback_error)(503, "dependency_unready", "档案列表读取依赖不可用")
 
 
@@ -58,7 +58,7 @@ async def get_profile_contact(profile_id: str):
             response = JSONResponse(await run_in_threadpool(read_contact))
         except ResourceNotFound:
             response = ep('_feedback_error', _feedback_error)(404, "scope_not_found", "档案不存在")
-        except OpenVikingError as exc:
+        except StorageError as exc:
             if exc.code == "profile_deleted":
                 response = ep('_feedback_error', _feedback_error)(404, "scope_not_found", "档案不存在")
             else:
@@ -78,7 +78,7 @@ async def list_episodes(profile_id: str):
         return await run_in_threadpool(ep('operator_profile_store', operator_profile_store).list_episodes, profile_id)
     except ResourceNotFound:
         return ep('_feedback_error', _feedback_error)(404, "scope_not_found", "档案不存在")
-    except OpenVikingError:
+    except StorageError:
         return ep('_feedback_error', _feedback_error)(503, "dependency_unready", "病程列表读取依赖不可用")
 
 
@@ -95,7 +95,7 @@ async def create_episode(profile_id: str, payload: Dict[str, Any]):
         return ep('_feedback_error', _feedback_error)(422, "validation_failed", "病程创建请求不符合契约")
     except ResourceNotFound:
         return ep('_feedback_error', _feedback_error)(404, "scope_not_found", "档案不存在")
-    except OpenVikingError:
+    except StorageError:
         return ep('_feedback_error', _feedback_error)(503, "dependency_unready", "病程读取依赖不可用")
 
 
@@ -139,7 +139,7 @@ async def get_episode_selection_reference(profile_id: str, episode_id: str):
                 "encounter_type": episode["encounter_type"]}
     except ResourceNotFound:
         return lookup('_feedback_error', _feedback_error)(404, "scope_not_found", "档案或病程不存在")
-    except OpenVikingError as exc:
+    except StorageError as exc:
         if exc.code == "workflow_busy":
             return lookup('_feedback_error', _feedback_error)(409, "workflow_busy", "病程尚未完成发布")
         return lookup('_feedback_error', _feedback_error)(503, "dependency_unready", "病程读取或发布状态不可证明")
@@ -174,7 +174,7 @@ async def get_follow_up_reference(profile_id: str, episode_id: str, workflow_id:
         return {"reference": reference, "reference_hash": reference_hash}
     except ResourceNotFound:
         return ep('_feedback_error', _feedback_error)(404, "scope_not_found", "档案或病程不存在")
-    except OpenVikingError as exc:
+    except StorageError as exc:
         if exc.code == "workflow_busy":
             return ep('_feedback_error', _feedback_error)(409, "workflow_busy", "病程尚未完成发布")
         return ep('_feedback_error', _feedback_error)(503, "dependency_unready", "前次基准读取不可证明")
@@ -200,7 +200,7 @@ async def get_episode_history_summary(profile_id: str, episode_id: str):
                                        lookup('operator_profile_store', operator_profile_store), feedback_session_store)
     except ResourceNotFound as exc:
         return lookup('_feedback_error', _feedback_error)(404, "scope_not_found", str(exc) or "档案或病程不存在")
-    except OpenVikingError as exc:
+    except StorageError as exc:
         if exc.code in ("workflow_busy", "recovery_verification_required", "history_projection_incomplete"):
             return lookup('_feedback_error', _feedback_error)(409, exc.code, str(exc))
         return lookup('_feedback_error', _feedback_error)(503, "history_unavailable", str(exc) or "历史账本服务依赖暂不可用")
@@ -237,7 +237,7 @@ async def patch_profile(profile_id: str, payload: Dict[str, Any]):
         return ep('_feedback_error', _feedback_error)(422, "validation_failed", "档案更新请求不符合契约")
     except ResourceNotFound:
         return ep('_feedback_error', _feedback_error)(404, "scope_not_found", "档案不存在")
-    except OpenVikingError:
+    except StorageError:
         return ep('_feedback_error', _feedback_error)(503, "dependency_unready", "档案读取依赖不可用")
 
 
@@ -332,7 +332,7 @@ async def _profile_command(action, payload, profile_id=None):
     except ResourceAlreadyExists as exc:
         code = "episode_id_conflict" if exc.code == "episode_id_conflict" else "command_conflict"
         return ep('_feedback_error', _feedback_error)(409, code, "资源内容冲突")
-    except OpenVikingError as exc:
+    except StorageError as exc:
         if exc.code in ("version_conflict", "episode_id_conflict", "command_conflict", "workflow_busy", "recovery_verification_required"):
             return ep('_feedback_error', _feedback_error)(409, exc.code, "命令或业务版本冲突")
         return ep('_feedback_error', _feedback_error)(503, "dependency_unready", "持久命令写入或公开回读失败，须重试原命令")

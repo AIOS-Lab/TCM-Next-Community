@@ -21,7 +21,7 @@ from app.domain import (
     StateTransitionError,
 )
 from app.storage import PersistenceFailureError
-from app.storage.openviking_client import OpenVikingError
+from app.storage.local_document_store import StorageError
 from app.write_lock import serialized_write
 from app.storage.profile_barrier import assert_profile_available
 
@@ -270,7 +270,7 @@ class ConfirmTransactionMixin:
             resp = self._apply_operator_decision(session, req)
         except ConfirmStageError as e:
             return self._stage_failure(req, e, session=session)
-        except OpenVikingError as e:
+        except StorageError as e:
             return self._persistence_failed(session, req, PersistenceFailureError(
                 "归档关联无法核验；未提交终审", queued=False))
         except PersistenceFailureError as e:

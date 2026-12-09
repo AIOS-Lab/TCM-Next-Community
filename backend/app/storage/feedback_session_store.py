@@ -14,14 +14,14 @@ from app.domain.feedback import (
     canonical_json_rfc8785,
     sha256_hex,
 )
-from app.storage.openviking_client import (
-    OpenVikingError,
+from app.storage.local_document_store import (
+    StorageError,
     ResourceAlreadyExists,
     ResourceNotFound,
 )
 
 
-class SessionDocumentConflict(OpenVikingError):
+class SessionDocumentConflict(StorageError):
     code = "session_document_conflict"
 
 
@@ -37,9 +37,9 @@ class FeedbackSessionStore:
         try:
             value = json.loads(raw)
         except (TypeError, ValueError) as exc:
-            raise OpenVikingError("会话文档不是合法 JSON", code="dependency_unready", uri=uri) from exc
+            raise StorageError("会话文档不是合法 JSON", code="dependency_unready", uri=uri) from exc
         if not isinstance(value, dict):
-            raise OpenVikingError("会话文档必须为对象", code="dependency_unready", uri=uri)
+            raise StorageError("会话文档必须为对象", code="dependency_unready", uri=uri)
         return value
 
     def read(self, session_id: str) -> Optional[FeedbackSessionDocumentModel]:
@@ -51,9 +51,9 @@ class FeedbackSessionStore:
         try:
             document = FeedbackSessionDocumentModel.model_validate(record)
         except Exception as exc:
-            raise OpenVikingError("会话文档不符合持久合同", code="dependency_unready", uri=uri) from exc
+            raise StorageError("会话文档不符合持久合同", code="dependency_unready", uri=uri) from exc
         if document.session.feedback_session_id != session_id:
-            raise OpenVikingError("会话文档 ID 与路径不一致", code="dependency_unready", uri=uri)
+            raise StorageError("会话文档 ID 与路径不一致", code="dependency_unready", uri=uri)
         return document
 
     # ---------------- 写入与公开回读 ----------------
@@ -68,19 +68,19 @@ class FeedbackSessionStore:
         except ResourceAlreadyExists:
             self.client.write_content(uri, content, mode="replace", wait=False)
         except ResourceNotFound as exc:
-            raise OpenVikingError("会话文档写入目标不可用", code="dependency_unready", uri=uri) from exc
+            raise StorageError("会话文档写入目标不可用", code="dependency_unready", uri=uri) from exc
         try:
             read_back = self._read_object(uri)
-        except OpenVikingError as exc:
-            raise OpenVikingError("会话文档写入后无法公开回读", code="dependency_unready", uri=uri) from exc
+        except StorageError as exc:
+            raise StorageError("会话文档写入后无法公开回读", code="dependency_unready", uri=uri) from exc
         if sha256_hex(canonical_json_rfc8785(read_back)) != expected:
-            raise OpenVikingError("会话文档写入后公开回读不一致", code="dependency_unready", uri=uri)
+            raise StorageError("会话文档写入后公开回读不一致", code="dependency_unready", uri=uri)
         try:
             verified = FeedbackSessionDocumentModel.model_validate(read_back)
         except Exception as exc:
-            raise OpenVikingError("回读文档不符合持久合同", code="dependency_unready", uri=uri) from exc
+            raise StorageError("回读文档不符合持久合同", code="dependency_unready", uri=uri) from exc
         if verified.session.feedback_session_id != session_id:
-            raise OpenVikingError("回读会话 ID 不一致", code="dependency_unready", uri=uri)
+            raise StorageError("回读会话 ID 不一致", code="dependency_unready", uri=uri)
         return verified
 
     # ---------------- 档案归属枚举 ----------------
@@ -90,8 +90,8 @@ class FeedbackSessionStore:
             items = self.client.list_children_strict(self.uri.namespace("feedback-sessions"))
         except ResourceNotFound:
             return []
-        except OpenVikingError as exc:
-            raise OpenVikingError("会话文档目录无法枚举", code="dependency_unready") from exc
+        except StorageError as exc:
+            raise StorageError("会话文档目录无法枚举", code="dependency_unready") from exc
         return [item.get("uri", "") for item in items if isinstance(item, dict) and item.get("uri")]
 
     def list_by_profile(self, profile_id: str) -> List[FeedbackSessionDocumentModel]:
@@ -101,12 +101,12 @@ class FeedbackSessionStore:
                 continue
             session_id = child.rsplit("/", 1)[-1].removesuffix(".json")
             if child != self.uri.feedback_session(session_id):
-                raise OpenVikingError("会话文档路径不规范", code="dependency_unready", uri=child)
+                raise StorageError("会话文档路径不规范", code="dependency_unready", uri=child)
             document = self.read(session_id)
             if document is None:
-                raise OpenVikingError("会话文档在枚举后消失", code="dependency_unready", uri=child)
+                raise StorageError("会话文档在枚举后消失", code="dependency_unready", uri=child)
             if document.profile_id != document.session.profile_id:
-                raise OpenVikingError("会话文档档案归属不一致", code="dependency_unready", uri=child)
+                raise StorageError("会话文档档案归属不一致", code="dependency_unready", uri=child)
             if document.profile_id == profile_id:
                 documents.append(document)
         return documents
@@ -118,7 +118,7 @@ class FeedbackSessionStore:
         """
         try:
             children = self._children()
-        except OpenVikingError:
+        except StorageError:
             raise
         matches: List[Dict[str, Any]] = []
         for child in children:
@@ -126,7 +126,7 @@ class FeedbackSessionStore:
                 continue
             session_id = child.rsplit("/", 1)[-1].removesuffix(".json")
             if child != self.uri.feedback_session(session_id):
-                raise OpenVikingError("会话文档路径不规范", code="dependency_unready", uri=child)
+                raise StorageError("会话文档路径不规范", code="dependency_unready", uri=child)
             document = self.read(session_id)
             if document is None:
                 continue
@@ -134,7 +134,7 @@ class FeedbackSessionStore:
             if record is not None:
                 matches.append({"session_id": session_id, "document": document, "record": record})
         if len(matches) > 1:
-            raise OpenVikingError("冻结快照在多份会话文档中重复", code="dependency_unready")
+            raise StorageError("冻结快照在多份会话文档中重复", code="dependency_unready")
         return matches[0] if matches else None
 
     def list_session_ids(self) -> List[str]:
@@ -145,12 +145,12 @@ class FeedbackSessionStore:
                 continue
             session_id = child.rsplit("/", 1)[-1].removesuffix(".json")
             if child != self.uri.feedback_session(session_id):
-                raise OpenVikingError("会话文档路径不规范", code="dependency_unready", uri=child)
+                raise StorageError("会话文档路径不规范", code="dependency_unready", uri=child)
             ids.append(session_id)
         return ids
 
 
-from app.storage.openviking_client import openviking_client
-from app.storage.openviking_uri import openviking_uri
+from app.storage.local_document_store import local_document_client
+from app.storage.local_document_store import local_uri
 
-feedback_session_store = FeedbackSessionStore(openviking_client, openviking_uri)
+feedback_session_store = FeedbackSessionStore(local_document_client, local_uri)

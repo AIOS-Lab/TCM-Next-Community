@@ -6,7 +6,7 @@ import logging
 import json
 import time
 from app.core.profile_delete_inventory import raw_digest
-from app.storage.openviking_client import OpenVikingError, ResourceNotFound
+from app.storage.local_document_store import StorageError, ResourceNotFound
 from app.storage.profile_barrier import identity, digest, seal, read_optional, content_profiles
 from .outcome import empty_timings, digest_matches, ProfileDeleteOutcome, failure
 
@@ -160,7 +160,7 @@ class ExecutionMixin:
             except Exception:
                 pass
             return ProfileDeleteOutcome("persistence_failed", {"profile_id": pid, "command_id": cid, "state": "partial", "phase": record["phase"], "timings_ms": timings,
-                "error": {"code": exc.code if isinstance(exc, OpenVikingError) else "recovery_verification_required"}, "message": "删除未完成；保留原命令，核验后续办"})
+                "error": {"code": exc.code if isinstance(exc, StorageError) else "recovery_verification_required"}, "message": "删除未完成；保留原命令，核验后续办"})
 
     def _advance(self, record, state):
         return self._save("commands", record["command_id"], {**record, "state": state, "phase": state, "updated_at": int(self._clock())})
@@ -220,7 +220,7 @@ class ExecutionMixin:
         if hasattr(self.client, 'delete_profile_item'):
             receipt = self.client.delete_profile_item(self.uri.user_root, record['profile_id'], record['command_id'], uri)
             if not isinstance(receipt, dict) or receipt.get('command_id') != record['command_id'] or receipt.get('uri') != uri or receipt.get('state') != 'absent':
-                raise OpenVikingError('逐项回执绑定不一致', code='recovery_verification_required')
+                raise StorageError('逐项回执绑定不一致', code='recovery_verification_required')
             self._verify_item(item, deleted=True)
             return
         try:

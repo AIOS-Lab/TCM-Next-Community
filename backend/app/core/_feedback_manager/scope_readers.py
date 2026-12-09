@@ -25,7 +25,7 @@ def read_feedback_scope(kind, profile_id, resource_id, *, profile_store=None, no
 
 def check_feedback_new_episode_target(profile_id, episode_id, *, profile_store=None):
     from app.storage.profile_store import operator_profile_store
-    from app.storage.openviking_client import ResourceNotFound
+    from app.storage.local_document_store import ResourceNotFound
     store = profile_store if profile_store is not None else operator_profile_store
     command = store._target_episode_command(profile_id, episode_id)
     if command is not None and command.get("state") != "committed":
@@ -43,11 +43,11 @@ def read_feedback_history(profile_id, history_refs_max=20, *, profile_store=None
     """公开枚举病程及事件，失败向上传播，不使用会吞掉缺项的投影读取。"""
     from app.domain.events import LedgerEvent
     from app.storage.profile_store import operator_profile_store
-    from app.storage.openviking_client import openviking_client
-    from app.storage.openviking_uri import openviking_uri
+    from app.storage.local_document_store import local_document_client
+    from app.storage.local_document_store import local_uri
     store = profile_store if profile_store is not None else operator_profile_store
-    api = client if client is not None else openviking_client
-    uris = uri_builder if uri_builder is not None else openviking_uri
+    api = client if client is not None else local_document_client
+    uris = uri_builder if uri_builder is not None else local_uri
     episodes = store.list_episodes(profile_id)
     refs = []
     for episode in episodes:

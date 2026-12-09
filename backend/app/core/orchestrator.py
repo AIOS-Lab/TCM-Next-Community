@@ -48,7 +48,7 @@ from app.domain import (
     StateTransitionError,
 )
 from app.storage import PersistenceFailureError
-from app.storage.openviking_client import OpenVikingError
+from app.storage.local_document_store import StorageError
 from app.write_lock import serialized_write
 from app.storage.profile_barrier import assert_profile_available, storage_exclusive, strict_json
 from app.storage.deletion_local import atomic_bytes

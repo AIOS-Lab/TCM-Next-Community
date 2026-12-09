@@ -7,7 +7,7 @@ from typing import Any, AsyncGenerator, Dict, List, Optional
 from app.core.config_manager import config_manager
 from app.core.intake_flow import IntakeReviewContinuation
 from app.domain import ChannelType, CommandResponse, EncounterStateMachine
-from app.storage.openviking_client import OpenVikingError
+from app.storage.local_document_store import StorageError
 from app.storage.profile_barrier import assert_profile_available
 
 from .journal import _wf
@@ -94,7 +94,7 @@ class SessionEventsMixin:
                     _wf("assert_profile_available", assert_profile_available)(session.profile_id)
                     # 15s 保活心跳帧，防止代理、网关或操作系统因长连接空闲掐断流
                     yield ": ping\n\n"
-        except OpenVikingError:
+        except StorageError:
             yield ": stream-closed\n\n"
         except asyncio.CancelledError:
             pass

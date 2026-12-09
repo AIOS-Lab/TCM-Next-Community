@@ -33,7 +33,7 @@ from app.domain.feedback import FeedbackSessionModel, OperatorTimeEventDraftMode
 from app.storage import (
     ContentConflictError,
     NoteLimitExceededError,
-    OpenVikingError,
+    StorageError,
     ResourceAlreadyExists,
     ResourceNotFound,
     operator_profile_store,
@@ -59,7 +59,7 @@ def _feedback_endpoint(func):
             return ep('_feedback_error', _feedback_error)(404, "scope_not_found", "资源不存在或作用域不匹配")
         except (ContentConflictError, ResourceAlreadyExists):
             return ep('_feedback_error', _feedback_error)(409, "command_conflict", "命令或资源内容冲突")
-        except (OpenVikingError, NoteLimitExceededError):
+        except (StorageError, NoteLimitExceededError):
             return ep('_feedback_error', _feedback_error)(503, "feedback_note_unavailable", "反馈存储依赖暂不可用")
     return wrapped
 

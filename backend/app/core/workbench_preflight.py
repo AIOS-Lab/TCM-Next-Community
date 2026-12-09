@@ -265,9 +265,15 @@ class PreflightService:
     def __init__(self, gate=None, profile_guard: Optional[Callable[[str], None]] = None, navigation=None):
         self.gate = gate or preflight_gate
         self.profile_guard = profile_guard
-        self.navigation = navigation or load_navigation_assets()
+        self._navigation = navigation
         self._receipts: Dict[tuple[str, str], IntakeReceipt] = {}
         self._lock = threading.Lock()
+
+    @property
+    def navigation(self):
+        if self._navigation is None:
+            self._navigation = load_navigation_assets()
+        return self._navigation
 
     def _guard_profile(self, profile_id: Optional[str]) -> None:
         if not profile_id:

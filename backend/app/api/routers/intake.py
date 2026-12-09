@@ -12,7 +12,7 @@ from app.core.clinical_runtime_config import ClinicalConfigError, clinical_runti
 from app.core.intake_supplement import SupplementError
 from app.core.ui_surface_assembler import ui_surface_assembler
 from app.core.workbench_preflight import IntakeSourceError, workbench_preflight
-from app.storage import OpenVikingError
+from app.storage import StorageError
 
 
 router = APIRouter()
@@ -86,7 +86,7 @@ async def post_genui_preflight(payload: Dict[str, Any], request: Request):
         return JSONResponse(status_code=exc.status_code, content={
             "error_type": "validation_failed", "code": exc.code, "message": exc.message,
         })
-    except OpenVikingError:
+    except StorageError:
         return JSONResponse(status_code=503, content={
             "error_type": "dependency_unavailable", "code": "profile_state_unavailable",
             "message": "档案删除屏障状态不可核验",

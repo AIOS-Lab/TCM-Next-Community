@@ -1,7 +1,7 @@
 import json
 
-from app.storage.openviking_client import ResourceNotFound
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import ResourceNotFound
+from app.storage.local_document_store import validate_id
 from app.storage.profile_barrier import assert_writable, storage_exclusive, strict_json
 
 
@@ -39,10 +39,10 @@ def validate_round_consult(record, profile_id, episode_id, name):
 
 class RoundConsultStore:
     def __init__(self, client=None, uri=None):
-        from app.storage import openviking_client, openviking_uri
+        from app.storage import local_document_client, local_uri
 
-        self.client = client if client is not None else openviking_client
-        self.uri = uri if uri is not None else openviking_uri
+        self.client = client if client is not None else local_document_client
+        self.uri = uri if uri is not None else local_uri
 
     def guard(self):
         return storage_exclusive(self.client, self.uri.user_root)

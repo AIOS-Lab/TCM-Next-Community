@@ -1,227 +1,226 @@
-"""完整清单、持久屏障、逐项意图与原命令续办；只使用公开 Adapter。"""
-from __future__ import annotations
-
-from app.storage.deletion_local import strict_json
-
-import logging
+"""Community profile deletion: preview and deletion share one SQLite database."""
+import json
+import sqlite3
 import time
-from app.core.config_manager import config_manager
-from app.core.security import get_current_principal_id
-from app.core.activity_registry import activity_registry
+
 from app.core import deletion_identity
-from app.core.profile_delete_inventory import InventoryBuilder
-from app.storage import openviking_client, openviking_uri
-from app.storage.openviking_client import OpenVikingError, ResourceNotFound
-from app.storage.openviking_uri import validate_id
-from app.storage.profile_barrier import storage_exclusive, deleting, identity, digest, seal, verified, read_optional, assert_writable
-from ._profile_deletion.records import RecordsMixin
-from ._profile_deletion.batch import BatchMixin
-from ._profile_deletion.execution import ExecutionMixin
-from ._profile_deletion.recovery import RecoveryMixin
-from ._profile_deletion.outcome import (
-    TIMING_KEYS, empty_timings, CONFIRM_SUFFIX, digest_matches, deletion_digest,
-    ProfileDeleteOutcome, failure,
+from app.core.security import get_current_principal_id
+from app.storage.local_document_store import (
+    local_document_client, local_uri, validate_id, StorageError, ResourceNotFound,
 )
+from app.storage.profile_barrier import digest
+from ._profile_deletion.batch import BatchMixin
+from ._profile_deletion.outcome import ProfileDeleteOutcome, failure, CONFIRM_SUFFIX
 
-logger = logging.getLogger(__name__)
 
+class ProfileDeletionService(BatchMixin):
+    _clock = staticmethod(time.time)
 
-class ProfileDeletionService(RecordsMixin, BatchMixin, ExecutionMixin, RecoveryMixin):
-    _clock = staticmethod(lambda: time.time())
-
-    def __init__(self, client=None, uri=None, *, queue_path=None, journal_path=None):
-        self._client, self._uri = client, uri
-        self._queue_path, self._journal_path = queue_path, journal_path
-
-    @property
-    def client(self):
-        return self._client or openviking_client
+    def __init__(self, client=None, uri=None, *, db=None, queue_path=None, journal_path=None):
+        self.client = client or local_document_client
+        self.uri = uri or local_uri
+        self._db = db
 
     @property
-    def uri(self):
-        return self._uri or openviking_uri
-
-    def _paths(self):
-        from app.storage import fact_ledger_store
-        from app.core.orchestrator import orchestrator
-        return self._queue_path or fact_ledger_store.pending_file, self._journal_path or orchestrator._journal_file
+    def db(self):
+        return self._db if self._db is not None else self.client.db
 
     def _context(self):
-        principal = get_current_principal_id()
-        if not principal:
-            raise OpenVikingError("删除需要可信主体", code="forbidden")
+        subject = get_current_principal_id()
+        if not subject:
+            raise StorageError('删除需要可信主体', code='forbidden')
         keys = deletion_identity.initialize()
         instance = deletion_identity.fingerprint(self.client, self.uri.user_root, keys)
-        return principal, keys, instance
+        return subject, keys, instance
 
-    def _builder(self, instance):
-        queue, journal = self._paths()
-        thresholds = config_manager.config.engineering_thresholds
-        return InventoryBuilder(self.client, self.uri, instance, queue, journal,
-                                thresholds.get("profile_delete_max_objects", 16000), thresholds.get("profile_delete_max_bytes", 2097152))
+    def _snapshot(self, conn, pid, version):
+        row = conn.execute('SELECT metadata_json, display_name FROM profiles WHERE profile_id=?', (pid,)).fetchone()
+        if row is None:
+            raise ResourceNotFound('档案未找到', code='scope_not_found')
+        profile = json.loads(row['metadata_json'])
+        if type(version) is not int or version < 1:
+            raise StorageError('档案版本无效', code='validation_failed')
+        if profile.get('version', 1) != version:
+            raise StorageError('档案版本已变化', code='version_conflict')
+        counts = {table: conn.execute(f'SELECT count(*) FROM {table} WHERE profile_id=?', (pid,)).fetchone()[0]
+                  for table in ('fact_ledger', 'interaction_assets', 'kv_documents')}
+        # Bind the preview to the actual rows, including changes with equal counts.
+        rows = {table: [dict(r) for r in conn.execute(f'SELECT * FROM {table} WHERE profile_id=? ORDER BY 1', (pid,))]
+                for table in counts}
+        fingerprint = digest({'profile': profile, 'rows': rows})
+        return profile, row['display_name'], counts, fingerprint
 
     def preview(self, pid, version):
-        preview_started = time.monotonic()
         try:
             validate_id(pid)
-            if type(version) is not int or version < 1:
-                return failure("validation_failed")
-            principal, keys, instance = self._context()
-            if getattr(self.client, 'supports_safe_empty_directory_delete', False) is not True:
-                return failure('storage_directory_delete_unsupported')
-            with storage_exclusive(self.client, self.uri.user_root):
-                assert_writable(self.client, self.uri.user_root, pid)
-                envelope, profile, _, command_ids = self._builder(instance).build(pid, version)
+            subject, keys, instance = self._context()
+            with self.db.transaction() as conn:
+                profile, name, counts, fingerprint = self._snapshot(conn, pid, version)
             now = int(time.time())
-            payload = {"version": 1, "key_id": keys["key_id"], "subject": principal,
-                       "instance_fingerprint": instance, "storage_scope": self.uri.user_root, "profile_id": pid,
-                       "profile_version": version, "inventory_digest": deletion_digest(envelope), "issued_at": now, "expires_at": now + 600}
-            preview_id = deletion_identity.token(payload, keys)
-            snapshot_id = 'preview-' + digest({'preview_id': preview_id})
-            snapshot = {'schema_version': 'profile_delete_preview.v1', 'profile_id': pid,
-                        'command_id': snapshot_id, 'subject': principal,
-                        'instance_fingerprint': instance, 'storage_scope': self.uri.user_root,
-                        'payload': payload, 'envelope': envelope, 'profile': profile,
-                        'command_ids': command_ids}
-            # Candidate snapshots never create an owner or claim storage freeze.
-            with storage_exclusive(self.client, self.uri.user_root), deleting(pid, snapshot_id):
-                existing = self._load('inventories', snapshot_id, pid, instance)
-                if existing is None:
-                    self._save('inventories', snapshot_id, snapshot, create=True)
-                elif existing != seal(snapshot):
-                    return failure('inventory_changed')
-            selected = [item for item in envelope["items"] if item["disposition"] == "delete"]
-            episodes = sorted({i["episode_id"] for i in selected if i.get("episode_id")})
-            return ProfileDeleteOutcome("preview", {"preview_id": deletion_identity.token(payload, keys),
-                "timings_ms": {**empty_timings(), "preview_ms": max(0, (time.monotonic() - preview_started) * 1000)},
-                "profile_id": pid, "profile_name": profile["name"], "profile_version": version,
-                "instance_fingerprint": instance, "inventory_digest": payload["inventory_digest"], "generated_at": now,
-                "items": [{"object_id": digest({"kind": i["kind"], "id": i["object_id"]}), "kind": i["kind"],
-                           "owner_profile_id": pid, "episode_id": i.get("episode_id"), "content_digest": i.get("expected_digest", i.get("original_sha256")), "disposition": "delete"} for i in selected],
-                "episode_count": len(episodes), "episode_ids": episodes, "total_count": len(selected),
-                "deletes": ["档案、全部病程、草稿与归档记录", "反馈注记、关联受理和旧业务命令", "本档案应急队列及命令日志内容"],
-                "rebuilds": ["受影响共享摘要及目录向量按剩余原始对象重建"] if any(i['disposition'] == 'rebuild' for i in envelope['items']) else [],
-                "retains": envelope["exclusions"], "exclusions": envelope["exclusions"],
-                "confirmation_hint": f"输入档案姓名 + 「{CONFIRM_SUFFIX}」以确认", "irreversible": True})
-        except ResourceNotFound:
-            return failure("scope_not_found")
-        except OpenVikingError as exc:
-            outcome = failure(exc.code)
-            if exc.code == 'deleting':
-                # 只读报告：让界面知道这条未完成命令是“从未删过任何对象”还是“已删了一部分”，
-                # 从而给出唯一合法的下一步，而不是只留一个禁用的确认按钮。
-                blocker = self._blocker(pid)
-                if blocker is not None:
-                    outcome.body['blocker'] = blocker
-            return outcome
-        except Exception:
-            logger.exception('档案删除预览清单不可用')
-            return failure("inventory_unavailable")
-
-    def delete_profile(self, payload):
-        request = dict(payload) if isinstance(payload, dict) else {}
-        if set(request) != {"profile_id", "command_id", "expected_version", "preview_id", "inventory_digest", "confirmation"}:
-            return failure("validation_failed")
-        try:
-            pid, cid = validate_id(request["profile_id"]), validate_id(request["command_id"])
-            if type(request["expected_version"]) is not int or request["expected_version"] < 1 or not isinstance(request["confirmation"], str):
-                return failure("validation_failed")
-            principal, keys, instance = self._context()
-            preview = deletion_identity.verify_token(request["preview_id"], keys, expiry=False)
-            if (preview["subject"], preview["instance_fingerprint"], preview["storage_scope"], preview["profile_id"], preview["profile_version"], preview["inventory_digest"]) != (principal, instance, self.uri.user_root, pid, request["expected_version"], request["inventory_digest"]):
-                return failure("command_conflict")
-            request_hash = deletion_identity.mac({"subject": principal, "instance": instance, "scope": self.uri.user_root, "request": request}, keys, preview["key_id"])
-            with storage_exclusive(self.client, self.uri.user_root), deleting(pid, cid):
-                owner = self._load("owners", pid, pid, instance)
-                record = self._load("commands", cid, pid, instance)
-                if owner is not None and (owner.get("command_id") != cid or owner.get("request_hash") != request_hash):
-                    return failure("deleting")
-                if record is not None:
-                    if owner is None or record.get("request_hash") != request_hash or record.get("subject") != principal:
-                        return failure("command_conflict")
-                    return self._execute(record, instance, replay=True)
-                def reject(code):
-                    outcome = failure(code)
-                    if owner is None:
-                        outcome.body.update(profile_id=pid, command_id=cid, no_deletion_intent=True)
-                    return outcome
-                if getattr(self.client, 'supports_safe_empty_directory_delete', False) is not True:
-                    return reject('storage_directory_delete_unsupported')
-                if activity_registry.is_busy():
-                    return reject("workflow_busy")
-                from app.core.feedback_session_manager import feedback_session_manager
-                if feedback_session_manager._active_commands:
-                    return reject("workflow_busy")
-                if owner is None and preview["expires_at"] <= int(time.time()):
-                    return reject("preview_expired")
-                if owner is None:
-                    assert_writable(self.client, self.uri.user_root, pid)
-                try:
-                    snapshot_id = 'preview-' + digest({'preview_id': request['preview_id']})
-                    snapshot = self._load('inventories', snapshot_id, pid, instance)
-                    if snapshot is not None and hasattr(self.client, 'prepare_profile_deletion'):
-                        if snapshot.get('payload') != preview or snapshot.get('subject') != principal:
-                            return reject('inventory_changed')
-                        envelope, profile, command_ids = snapshot['envelope'], snapshot['profile'], snapshot['command_ids']
-                        current = strict_json(self.client.read_content(self.uri.profile(pid)))
-                        if type(current.get('version', 1)) is not int or current.get('version', 1) != request['expected_version']:
-                            return reject('version_conflict')
-                        if current != profile:
-                            return reject('inventory_changed')
-                        # OV prepare independently verifies the frozen OV closure.
-                        # Local baselines have no trusted generation: check bytes.
-                        for item in envelope['items']:
-                            if item['kind'] != 'ov':
-                                self._verify_item(item, deleted=False)
-                    else:
-                        # Legacy adapters cannot validate a frozen closure.
-                        envelope, profile, _, command_ids = self._builder(instance).build(pid, request["expected_version"])
-                except OpenVikingError as exc:
-                    return reject(exc.code)
-                except Exception:
-                    logger.exception('删除执行前的清单重建不可用')
-                    return reject('inventory_unavailable')
-                if not digest_matches(envelope, preview["inventory_digest"]):
-                    return reject("inventory_changed")
-                if request["confirmation"] != profile["name"] + CONFIRM_SUFFIX:
-                    return reject("validation_failed")
-                common = {"profile_id": pid, "command_id": cid, "subject": principal, "storage_scope": self.uri.user_root,
-                          "instance_fingerprint": instance, "storage_identity": identity(self.client, self.uri.user_root), "request_hash": request_hash}
-                inventory = self._load("inventories", cid, pid, instance)
-                expected = seal({**common, "schema_version": "profile_delete_inventory_record.v1", "inventory_digest": deletion_digest(envelope), "envelope": envelope, "command_ids": sorted(set(command_ids + [cid]))})
-                expected_owner = {**common, "schema_version": "profile_delete_owner.v1", "state": "prepared"}
-                if (inventory is not None and (owner is None or inventory != expected)) or (owner is not None and owner != seal(expected_owner)):
-                    return failure("recovery_verification_required")
-                if self._load("progress", cid, pid, instance) is not None:
-                    return failure("recovery_verification_required")
-                _, _, tombstone = self._validate_controls(common, expected)
-                if tombstone is not None:
-                    return failure("recovery_verification_required")
-                # An owner/inventory-only crash is repaired only after all existing
-                # credentials have been verified, before any new control write.
-                if owner is None:
-                    existing_owner = read_optional(self.client, self.uri.profile_deletion("owners", pid))
-                    if existing_owner is None:
-                        owner = self._save("owners", pid, expected_owner, create=True)
-                    else:
-                        verified(existing_owner)
-                        if existing_owner.get("state") != "released":
-                            return failure("deleting")
-                        # 已释放的 owner 只是审计记录；新命令接管同一屏障槽位。
-                        owner = self._save("owners", pid, expected_owner)
-                if inventory is None:
-                    self._save("inventories", cid, expected, create=True)
-                now = int(time.time())
-                record = self._save("commands", cid, {**common, "schema_version": "profile_delete_command.v2", "expected_version": request["expected_version"],
-                    "inventory_digest": deletion_digest(envelope), "inventory_reference": self.uri.profile_deletion("inventories", cid),
-                    "state": "prepared", "phase": "prepared", "created_at": now, "updated_at": now}, create=True)
-                return self._execute(record, instance, replay=False)
-        except OpenVikingError as exc:
+            payload = dict(version=1, key_id=keys['key_id'], subject=subject,
+                           instance_fingerprint=instance, storage_scope=self.uri.user_root,
+                           profile_id=pid, profile_version=version, inventory_digest=fingerprint,
+                           issued_at=now, expires_at=now + 600)
+            episodes = profile.get('episodes', [])
+            episode_ids = [e['episode_id'] if isinstance(e, dict) else e for e in episodes]
+            return ProfileDeleteOutcome('preview', dict(
+                preview_id=deletion_identity.token(payload, keys), profile_id=pid,
+                profile_name=name, profile_version=version, inventory_digest=fingerprint,
+                instance_fingerprint=instance, generated_at=now, counts=counts,
+                total_count=1 + sum(counts.values()), items=[], episode_ids=episode_ids,
+                episode_count=len(episode_ids), deletes=['档案及全部关联 SQLite 记录'],
+                rebuilds=[], retains=[], exclusions=[], irreversible=True,
+                confirmation_hint=f'输入档案姓名 + 「{CONFIRM_SUFFIX}」以确认'))
+        except StorageError as exc:
             return failure(exc.code)
         except (ValueError, TypeError, KeyError):
-            return failure("recovery_verification_required")
-        except Exception:
-            return failure("persistence_failed")
+            return failure('validation_failed')
+        except sqlite3.Error:
+            return failure('persistence_failed')
+
+    def _record_uri(self, cid):
+        return self.uri.profile_deletion('commands', validate_id(cid))
+
+    def _read_record(self, conn, cid):
+        row = conn.execute('SELECT content_text FROM kv_documents WHERE uri=?', (self._record_uri(cid),)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def _write_record(self, conn, cid, record):
+        now = str(time.time())
+        conn.execute('INSERT INTO kv_documents(uri, profile_id, content_text, created_at, updated_at) VALUES (?, NULL, ?, ?, ?)',
+                     (self._record_uri(cid), json.dumps(record, ensure_ascii=False), now, now))
+
+    def delete_profile(self, payload):
+        try:
+            if not isinstance(payload, dict) or set(payload) != {'profile_id', 'command_id', 'expected_version', 'preview_id', 'inventory_digest', 'confirmation'}:
+                return failure('validation_failed')
+            pid, cid = validate_id(payload['profile_id']), validate_id(payload['command_id'])
+            subject, keys, instance = self._context()
+            request_hash = digest(payload)
+            with self.db.transaction() as conn:
+                previous = self._read_record(conn, cid)
+                if previous:
+                    if previous.get('subject') != subject or previous.get('request_hash') != request_hash:
+                        return failure('command_conflict')
+                    return ProfileDeleteOutcome('idempotent_replay', previous['body'])
+                token = deletion_identity.verify_token(payload['preview_id'], keys, expiry=False)
+                expected = dict(subject=subject, instance_fingerprint=instance, storage_scope=self.uri.user_root,
+                                profile_id=pid, profile_version=payload['expected_version'], inventory_digest=payload['inventory_digest'])
+                if any(token.get(k) != v for k, v in expected.items()):
+                    return failure('command_conflict')
+                if token['expires_at'] <= int(time.time()):
+                    return failure('preview_expired')
+                _, name, counts, fingerprint = self._snapshot(conn, pid, payload['expected_version'])
+                if fingerprint != payload['inventory_digest']:
+                    return failure('inventory_changed')
+                if payload['confirmation'] != name + CONFIRM_SUFFIX:
+                    return failure('validation_failed')
+                conn.execute('DELETE FROM kv_documents WHERE profile_id=?', (pid,))
+                cursor = conn.execute('DELETE FROM profiles WHERE profile_id=?', (pid,))
+                if cursor.rowcount != 1:
+                    raise ResourceNotFound('档案未找到，删除已回滚', code='scope_not_found')
+                body = dict(profile_id=pid, command_id=cid, state='deleted', phase='completed', counts=counts)
+                self._write_record(conn, cid, dict(subject=subject, request_hash=request_hash, profile_id=pid, body=body))
+            return ProfileDeleteOutcome('deleted', body)
+        except StorageError as exc:
+            return failure(exc.code)
+        except (ValueError, TypeError, KeyError):
+            return failure('validation_failed')
+        except sqlite3.Error:
+            return failure('persistence_failed')
+
+    def status(self, pid, cid):
+        try:
+            validate_id(pid)
+            subject, _, _ = self._context()
+            with self.db.transaction() as conn:
+                record = self._read_record(conn, cid)
+            if record is None or record.get('subject') != subject or record.get('profile_id') != pid:
+                return failure('scope_not_found')
+            return ProfileDeleteOutcome('status', record['body'])
+        except StorageError as exc:
+            return failure(exc.code)
+        except (ValueError, TypeError):
+            return failure('validation_failed')
+
+    def recover(self, pid, payload):
+        return self.status(pid, payload.get('command_id', ''))
+
+    def batch_preview(self, profile_ids, expected_versions, actor=None):
+        try:
+            ids = self._batch_targets(profile_ids, expected_versions)
+            subject, keys, instance = self._context()
+            if actor is not None and actor != subject:
+                return failure('forbidden')
+            summaries, hashes = [], {}
+            with self.db.transaction():
+                for pid in ids:
+                    outcome = self.preview(pid, expected_versions[pid])
+                    if outcome.result != 'preview':
+                        return outcome
+                    item = outcome.body
+                    hashes[pid] = item['inventory_digest']
+                    summaries.append({**item, 'total_items': item['total_count']})
+            now = int(time.time())
+            token = dict(version=1, key_id=keys['key_id'], subject=subject, instance_fingerprint=instance,
+                         storage_scope=self.uri.user_root, profile_ids=ids, expected_versions=expected_versions,
+                         inventories=hashes, closure_digest=digest(hashes), issued_at=now, expires_at=now + 600)
+            return ProfileDeleteOutcome('preview', dict(profiles=summaries, confirmation_token=deletion_identity.token(token, keys), expires_at=now + 600))
+        except StorageError as exc:
+            return failure(exc.code)
+        except (ValueError, TypeError, KeyError):
+            return failure('validation_failed')
+
+    def batch_delete(self, profile_ids, expected_versions, confirmation_token, batch_command_id, actor=None):
+        try:
+            ids = self._batch_targets(profile_ids, expected_versions)
+            subject, keys, instance = self._context()
+            bid = validate_id(batch_command_id)
+            if actor is not None and actor != subject:
+                return failure('forbidden')
+            request_hash = digest(dict(ids=ids, versions=expected_versions, token=confirmation_token))
+            with self.db.transaction() as conn:
+                previous = self._read_record(conn, bid)
+                if previous:
+                    if previous.get('subject') != subject or previous.get('request_hash') != request_hash:
+                        return failure('command_conflict')
+                    return ProfileDeleteOutcome('status', previous['body'])
+                token = deletion_identity.verify_token(confirmation_token, keys)
+                expected = dict(subject=subject, instance_fingerprint=instance, storage_scope=self.uri.user_root,
+                                profile_ids=ids, expected_versions=expected_versions)
+                if any(token.get(k) != v for k, v in expected.items()):
+                    return failure('command_conflict')
+                for pid in ids:
+                    _, _, _, fingerprint = self._snapshot(conn, pid, expected_versions[pid])
+                    if fingerprint != token['inventories'][pid]:
+                        return failure('inventory_changed')
+                for pid in ids:
+                    conn.execute('DELETE FROM kv_documents WHERE profile_id=?', (pid,))
+                    cursor = conn.execute('DELETE FROM profiles WHERE profile_id=?', (pid,))
+                    if cursor.rowcount != 1:
+                        raise ResourceNotFound('档案未找到，批量删除已回滚', code='scope_not_found')
+                body = dict(batch_id=bid, state='deleted', phase='completed', profiles=[dict(profile_id=pid, state='deleted') for pid in ids])
+                self._write_record(conn, bid, dict(subject=subject, request_hash=request_hash, body=body))
+            return ProfileDeleteOutcome('deleted', body)
+        except StorageError as exc:
+            return failure(exc.code)
+        except (ValueError, TypeError, KeyError):
+            return failure('validation_failed')
+        except sqlite3.Error:
+            return failure('persistence_failed')
+
+    def get_batch_status(self, batch_id, actor=None):
+        try:
+            subject, _, _ = self._context()
+            with self.db.transaction() as conn:
+                record = self._read_record(conn, batch_id)
+            if record is None or record.get('subject') != subject or (actor is not None and actor != subject) or 'batch_id' not in record['body']:
+                return failure('scope_not_found')
+            return ProfileDeleteOutcome('status', record['body'])
+        except StorageError as exc:
+            return failure(exc.code)
+        except (ValueError, TypeError):
+            return failure('validation_failed')
 
 
 profile_deletion_service = ProfileDeletionService()

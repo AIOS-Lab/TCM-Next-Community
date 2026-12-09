@@ -15,10 +15,10 @@ from .receipts import PendingDraftOutcome
 # 该锁只保护本 sidecar 进程，不能阻止其他进程或 OV 客户端并发写入。
 @contextmanager
 def draft_lock(profile_id: str, episode_id: str):
-    from app.storage import openviking_client, openviking_uri
+    from app.storage import local_document_client, local_uri
     from app.storage.profile_barrier import storage_exclusive, assert_writable
-    with SIDECAR_WRITE_LOCK, storage_exclusive(openviking_client, openviking_uri.user_root):
-        assert_writable(openviking_client, openviking_uri.user_root, profile_id)
+    with SIDECAR_WRITE_LOCK, storage_exclusive(local_document_client, local_uri.user_root):
+        assert_writable(local_document_client, local_uri.user_root, profile_id)
         yield
 
 
@@ -36,7 +36,7 @@ class PendingDraftService:
         """仅从当前代次的同作用域推理完成事件投影时间，绝不信任旧投影。"""
         from app.core.episode_history_service import EpisodeHistoryService
         from app.domain.enums import EventType
-        from app.storage.openviking_uri import validate_id
+        from app.storage.local_document_store import validate_id
 
         projected = copy.deepcopy(draft)
         projected["recommendation_generated_at"] = None

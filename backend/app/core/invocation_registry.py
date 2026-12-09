@@ -12,15 +12,15 @@
 from typing import Any, Dict, Optional
 
 from app.domain.feedback import canonical_json_rfc8785, sha256_hex
-from app.storage.openviking_client import (
-    OpenVikingError,
-    OpenVikingUnavailable,
+from app.storage.local_document_store import (
+    StorageError,
+    StorageUnavailable,
     ResourceAlreadyExists,
     ResourceNotFound,
 )
 
 
-class InvocationConflict(OpenVikingError):
+class InvocationConflict(StorageError):
     code = "invocation_conflict"
 
 
@@ -48,8 +48,8 @@ class InvocationStore:
             children = self.client.list_children_strict(self.uri.namespace("invocations"))
         except ResourceNotFound:
             return None
-        except OpenVikingError as exc:
-            raise OpenVikingUnavailable("运行记录目录无法枚举", code="dependency_unready") from exc
+        except StorageError as exc:
+            raise StorageUnavailable("运行记录目录无法枚举", code="dependency_unready") from exc
         matches: list[Dict[str, Any]] = []
         for item in children:
             uri = item.get("uri", "") if isinstance(item, dict) else ""
@@ -87,7 +87,7 @@ class InvocationStore:
         except ResourceAlreadyExists:
             existing = self._read(uri)
             if existing is None:
-                raise OpenVikingUnavailable("运行记录存在但不可读", code="dependency_unready", uri=uri)
+                raise StorageUnavailable("运行记录存在但不可读", code="dependency_unready", uri=uri)
             semantic = ["run_id", "command_id", "session_id", "workflow_id", "profile_id",
                         "episode_id", "encounter_type"]
             if any(existing.get(key) != record.get(key) for key in semantic):
@@ -95,11 +95,11 @@ class InvocationStore:
             return existing
         verified = self._read(uri)
         if verified is None or sha256_hex(canonical_json_rfc8785(verified)) != expected:
-            raise OpenVikingUnavailable("运行记录写入后公开回读不一致", code="dependency_unready", uri=uri)
+            raise StorageUnavailable("运行记录写入后公开回读不一致", code="dependency_unready", uri=uri)
         return verified
 
 
-from app.storage.openviking_client import openviking_client  # noqa: E402
-from app.storage.openviking_uri import openviking_uri  # noqa: E402
+from app.storage.local_document_store import local_document_client  # noqa: E402
+from app.storage.local_document_store import local_uri  # noqa: E402
 
-invocation_store = InvocationStore(openviking_client, openviking_uri)
+invocation_store = InvocationStore(local_document_client, local_uri)

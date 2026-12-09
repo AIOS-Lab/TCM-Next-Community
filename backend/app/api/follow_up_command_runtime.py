@@ -14,7 +14,7 @@ from app.core.profile_command_service import ProfileCommandError
 from app.domain import CommandResponse, CommandStatus
 from app.domain.feedback import canonical_json_rfc8785, sha256_hex
 from app.storage import (
-    OpenVikingError,
+    StorageError,
     ResourceAlreadyExists,
     ResourceNotFound,
     operator_profile_store,
@@ -171,7 +171,7 @@ def _record_invocation(cmd, response_body: dict, session_id):
     """把已受理命令的独立运行标识登记为持久实体（ENG-OP-001）。
 
     同命令重放不新建第二条：先按 command_id 回查，命中即复用原 run_id。
-    返回登记记录；登记失败抛 OpenVikingError，由调用方决定语义。
+    返回登记记录；登记失败抛 StorageError，由调用方决定语义。
     """
     from app.core.invocation_registry import invocation_store
 
@@ -217,7 +217,7 @@ def _admit_follow_up_locked(cmd):
                 checker(cmd.profile_id, cmd.episode_id)
             except FeedbackSessionError:
                 raise
-            except OpenVikingError as exc:
+            except StorageError as exc:
                 if exc.code in ("workflow_busy", "recovery_verification_required", "episode_id_conflict"):
                     raise FeedbackSessionError("预留病程占用状态不可证", exc.code, 409) from exc
                 raise FeedbackSessionError("预留病程占用状态不可证", "dependency_unready", 503) from exc
@@ -258,7 +258,7 @@ def _admit_follow_up_locked(cmd):
                     {"chief_complaint": frozen.input.chief_complaint or "", "encounter_type": "follow_up",
                      "source_episode_id": frozen.input.source_episode_id}, command_id=cmd.command_id)
             lookup('feedback_session_manager', feedback_session_manager).mark_episode_container_created(cmd.profile_id, cmd.episode_id)
-        except (AdmissionConflict, ProfileCommandError, ResourceAlreadyExists, ResourceNotFound, OpenVikingError) as exc:
+        except (AdmissionConflict, ProfileCommandError, ResourceAlreadyExists, ResourceNotFound, StorageError) as exc:
             raise FeedbackSessionError("受理后目标状态不可证明，禁止重新计算，须核验", "recovery_verification_required", 409) from exc
         return frozen, admission
 

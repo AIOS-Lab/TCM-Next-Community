@@ -14,13 +14,13 @@ from typing import Any, Dict, List, Optional
 from app.domain.events import content_hash
 from app.domain.feedback import canonical_json_rfc8785, sha256_hex
 from app.storage.interfaces import IOperatorProfileStore
-from app.storage.openviking_client import (
-    OpenVikingError,
+from app.storage.local_document_store import (
+    StorageError,
     ResourceAlreadyExists,
     ResourceNotFound,
-    openviking_client,
+    local_document_client,
 )
-from app.storage.openviking_uri import openviking_uri
+from app.storage.local_document_store import local_uri
 
 from app.write_lock import serialized_write
 from app.storage.episode_publication import public_episode, read_object, seal, validate_command_record
@@ -112,8 +112,8 @@ class OperatorProfileStore(IOperatorProfileStore):
     """受众画像与病程存储（OpenViking Adapter 实现）"""
 
     def __init__(self, client=None, uri=None):
-        self.client = client or openviking_client
-        self.uri = uri or openviking_uri
+        self.client = client or local_document_client
+        self.uri = uri or local_uri
 
     def _assert_no_pending_profile_command(self, profile_id: str) -> None:
         """普通写入口不得越过服务已持久占用的未决命令。"""
@@ -125,17 +125,17 @@ class OperatorProfileStore(IOperatorProfileStore):
         owner_fields = {"schema_version", "profile_id", "command_id", "request_hash", "storage_scope", "record_sha256"}
         owner_integrity = {key: value for key, value in owner.items() if key != "record_sha256"} if isinstance(owner, dict) else {}
         if not isinstance(owner, dict) or set(owner) != owner_fields or owner.get("schema_version") != "profile_command_target.v1" or owner.get("profile_id") != profile_id or owner.get("storage_scope") != self.uri.user_root or owner.get("record_sha256") != sha256_hex(canonical_json_rfc8785(owner_integrity)):
-            raise OpenVikingError("档案命令目标归属损坏", code="persistence_failed", uri=target_uri)
+            raise StorageError("档案命令目标归属损坏", code="persistence_failed", uri=target_uri)
         command_uri = self.uri.profile_command(owner["command_id"])
         try:
             command = json.loads(self.client.read_content(command_uri))
         except ResourceNotFound as error:
-            raise OpenVikingError("档案命令目标缺少受理记录", code="persistence_failed", uri=command_uri) from error
+            raise StorageError("档案命令目标缺少受理记录", code="persistence_failed", uri=command_uri) from error
         validate_command_record(command, owner["command_id"], self.uri.user_root, profile_id)
         if command["request_hash"] != owner["request_hash"]:
-            raise OpenVikingError("档案命令记录归属损坏", code="persistence_failed", uri=command_uri)
+            raise StorageError("档案命令记录归属损坏", code="persistence_failed", uri=command_uri)
         if command["state"] == "prepared":
-            raise OpenVikingError("档案存在未完成命令，请先恢复原命令", code="workflow_busy", uri=command_uri)
+            raise StorageError("档案存在未完成命令，请先恢复原命令", code="workflow_busy", uri=command_uri)
 
     # ---------------- Profile ----------------
 
@@ -175,7 +175,7 @@ class OperatorProfileStore(IOperatorProfileStore):
         self.client.write_content(uri, json.dumps(record, ensure_ascii=False, sort_keys=True), mode="create", wait=False)
         verified = json.loads(self.client.read_content(uri))
         if content_hash(verified) != content_hash(record):
-            raise OpenVikingError("档案创建回读不一致", code="persistence_failed", uri=uri)
+            raise StorageError("档案创建回读不一致", code="persistence_failed", uri=uri)
         return verified
 
     @staticmethod
@@ -220,7 +220,7 @@ class OperatorProfileStore(IOperatorProfileStore):
         - 未提交字段保留原值；
         - birth_year 显式 null 清空；relationship_tag 显式 null 或空白清空；
         - 性别须使用支持的枚举值；
-        - 期望版本冲突时抛出 ValueError/OpenVikingError (409)；
+        - 期望版本冲突时抛出 ValueError/StorageError (409)；
         - 跨档案或档案不存在抛出 ResourceNotFound (404)。
         """
         patch_data = patch_data.copy() if isinstance(patch_data, dict) else patch_data
@@ -237,7 +237,7 @@ class OperatorProfileStore(IOperatorProfileStore):
         if curr.get("profile_id") != profile_id:
             raise ResourceNotFound("档案归属不匹配", uri=uri)
         if curr.get("version", 1) != expected_version:
-            raise OpenVikingError(f"档案版本冲突 (期望={expected_version}, 当前={curr.get('version', 1)})", code="version_conflict")
+            raise StorageError(f"档案版本冲突 (期望={expected_version}, 当前={curr.get('version', 1)})", code="version_conflict")
 
         updated = {**curr, **patch_data}
 
@@ -253,7 +253,7 @@ class OperatorProfileStore(IOperatorProfileStore):
         self.client.write_content(uri, json.dumps(updated, ensure_ascii=False, sort_keys=True), mode="replace", wait=False)
         verified = json.loads(self.client.read_content(uri))
         if content_hash(verified) != content_hash(updated):
-            raise OpenVikingError("档案写入回读不一致", code="persistence_failed", uri=uri)
+            raise StorageError("档案写入回读不一致", code="persistence_failed", uri=uri)
         return verified
 
     @serialized_write
@@ -284,22 +284,22 @@ class OperatorProfileStore(IOperatorProfileStore):
             return current
         conflict_code = "episode_id_conflict" if is_episode else "version_conflict"
         if current != expected_record or (action != "patch_profile" and current is not None):
-            raise OpenVikingError("计划记录与当前资源冲突", code=conflict_code, uri=uri)
+            raise StorageError("计划记录与当前资源冲突", code=conflict_code, uri=uri)
         if action == "patch_profile":
             if expected_record is None or planned_record.get("version") != expected_record.get("version", 1) + 1:
                 raise ValueError("计划档案版本必须递增一")
             mode = "replace"
         else:
             if expected_record is not None:
-                raise OpenVikingError("创建计划目标已存在", code=conflict_code, uri=uri)
+                raise StorageError("创建计划目标已存在", code=conflict_code, uri=uri)
             mode = "create"
         try:
             self.client.write_content(uri, json.dumps(planned_record, ensure_ascii=False, sort_keys=True, allow_nan=False), mode=mode, wait=False)
         except ResourceAlreadyExists as error:
-            raise OpenVikingError("计划记录创建冲突", code=conflict_code, uri=uri) from error
+            raise StorageError("计划记录创建冲突", code=conflict_code, uri=uri) from error
         verified = json.loads(self.client.read_content(uri))
         if verified != planned_record:
-            raise OpenVikingError("计划记录公开回读不一致", code="persistence_failed", uri=uri)
+            raise StorageError("计划记录公开回读不一致", code="persistence_failed", uri=uri)
         return verified
 
     def get_profile(self, profile_id: str) -> Optional[Dict[str, Any]]:
@@ -397,7 +397,7 @@ class OperatorProfileStore(IOperatorProfileStore):
             try:
                 self.client.delete_recursive(child["uri"].rstrip("/"))
                 removed.append(pid)
-            except OpenVikingError:
+            except StorageError:
                 continue
         return removed
 
@@ -462,7 +462,7 @@ class OperatorProfileStore(IOperatorProfileStore):
         try:
             validate_round_index(index, profile_id, episode_id)
         except (ValueError, TypeError) as exc:
-            raise OpenVikingError("轮次索引损坏或作用域不匹配", code="dependency_unready", uri=uri) from exc
+            raise StorageError("轮次索引损坏或作用域不匹配", code="dependency_unready", uri=uri) from exc
         return index
 
     @serialized_write
@@ -478,7 +478,7 @@ class OperatorProfileStore(IOperatorProfileStore):
         self.client.write_content(uri, content, mode="create" if previous is None else "replace", wait=False)
         actual = self.read_round_index(profile_id, episode_id)
         if actual is None or canonical_json_rfc8785(actual) != content:
-            raise OpenVikingError("轮次索引公开回读不一致", code="dependency_unready", uri=uri)
+            raise StorageError("轮次索引公开回读不一致", code="dependency_unready", uri=uri)
         return actual
 
     @serialized_write
@@ -491,13 +491,13 @@ class OperatorProfileStore(IOperatorProfileStore):
         rounds = list(index["rounds"])
         matches = [row for row in rounds if row.get("command_id") == command_id]
         if len(matches) > 1:
-            raise OpenVikingError("轮次命令重复", code="dependency_unready")
+            raise StorageError("轮次命令重复", code="dependency_unready")
         if matches:
             if matches[0].get("request_hash") != request_hash:
-                raise OpenVikingError("轮次命令载荷冲突", code="command_conflict")
+                raise StorageError("轮次命令载荷冲突", code="command_conflict")
             return matches[0]
         if any(row.get("workflow_id") == workflow_id or row.get("session_id") == session_id for row in rounds):
-            raise OpenVikingError("轮次身份重复", code="command_conflict")
+            raise StorageError("轮次身份重复", code="command_conflict")
         assigned = [row["round_index"] for row in rounds if type(row.get("round_index")) is int]
         row = {"workflow_id": workflow_id, "round_index": max(assigned, default=0) + 1,
                "created_at": created_at, "round_editable": True, "command_id": command_id,
@@ -515,7 +515,7 @@ class OperatorProfileStore(IOperatorProfileStore):
         except ResourceNotFound:
             return None
         except (ValueError, TypeError) as exc:
-            raise OpenVikingError("病程元数据不可解析", code="persistence_failed") from exc
+            raise StorageError("病程元数据不可解析", code="persistence_failed") from exc
 
     def _target_episode_command(self, profile_id, episode_id):
         try:
@@ -524,14 +524,14 @@ class OperatorProfileStore(IOperatorProfileStore):
             return None
         fields = {"schema_version", "profile_id", "command_id", "request_hash", "storage_scope", "record_sha256"}
         if not isinstance(owner, dict) or set(owner) != fields or owner.get("schema_version") != "profile_command_target.v1" or owner.get("profile_id") != profile_id or owner.get("storage_scope") != self.uri.user_root or owner != seal(owner):
-            raise OpenVikingError("发布目标链损坏", code="persistence_failed")
+            raise StorageError("发布目标链损坏", code="persistence_failed")
         try:
             command = read_object(self.client, self.uri.profile_command(owner["command_id"]))
         except ResourceNotFound as exc:
-            raise OpenVikingError("发布目标缺少命令凭证", code="persistence_failed") from exc
+            raise StorageError("发布目标缺少命令凭证", code="persistence_failed") from exc
         validate_command_record(command, owner["command_id"], self.uri.user_root, profile_id)
         if command["request_hash"] != owner["request_hash"]:
-            raise OpenVikingError("发布目标摘要不匹配", code="persistence_failed")
+            raise StorageError("发布目标摘要不匹配", code="persistence_failed")
         return command if command["action"] == "create_episode" and command["episode_id"] == episode_id else None
 
     def verify_episode_events(self, profile_id, episode_id):
@@ -551,8 +551,8 @@ class OperatorProfileStore(IOperatorProfileStore):
                 if event.profile_id != profile_id or event.episode_id != episode_id or not event.workflow_id or event.event_id != event_id or event_id in seen:
                     raise ValueError("事件作用域或唯一性错误")
                 seen.add(event_id)
-        except (OpenVikingError, ValueError, TypeError) as exc:
-            raise OpenVikingError("病程事件当前不可严格读取", code="history_unavailable") from exc
+        except (StorageError, ValueError, TypeError) as exc:
+            raise StorageError("病程事件当前不可严格读取", code="history_unavailable") from exc
 
     def assert_new_episode_target(self, profile_id, episode_id, command_id):
         target = self.uri.episode_dir(profile_id, episode_id)
@@ -561,19 +561,19 @@ class OperatorProfileStore(IOperatorProfileStore):
         except ResourceNotFound:
             return
         if status.get("isDir") is not True:
-            raise OpenVikingError("病程目标非目录", code="recovery_verification_required")
+            raise StorageError("病程目标非目录", code="recovery_verification_required")
         children = self.client.list_children_strict(target)
         events_dir = self.uri.episode_events_dir(profile_id, episode_id)
         if len(children) != 1 or children[0].get("uri") != events_dir or children[0].get("isDir") is not True:
-            raise OpenVikingError("既有目录不能证明首次发布", code="recovery_verification_required")
+            raise StorageError("既有目录不能证明首次发布", code="recovery_verification_required")
         events = self.client.list_children_strict(events_dir)
         if not events:
-            raise OpenVikingError("空目录不证明从未发布", code="recovery_verification_required")
+            raise StorageError("空目录不证明从未发布", code="recovery_verification_required")
         self.verify_episode_events(profile_id, episode_id)
         for child in events:
             event = LedgerEvent.model_validate_json(self.client.read_content(child["uri"]))
             if event.command_id != command_id or event.event_type.value != "PREFLIGHT_RESULT_LOGGED":
-                raise OpenVikingError("已有事件不属于本命令前门", code="recovery_verification_required")
+                raise StorageError("已有事件不属于本命令前门", code="recovery_verification_required")
 
     def prepare_profile_directories(self, profile_id):
         self._prepare_directories(self.uri.profile_preparation_dirs(profile_id))
@@ -593,7 +593,7 @@ class OperatorProfileStore(IOperatorProfileStore):
                     pass
                 status = self.client.stat_strict(target)
             if status.get("isDir") is not True:
-                raise OpenVikingError("准备目标不是目录", code="persistence_failed")
+                raise StorageError("准备目标不是目录", code="persistence_failed")
             self.client.list_children_strict(target)
 
     @serialized_write
@@ -603,20 +603,20 @@ class OperatorProfileStore(IOperatorProfileStore):
             command = self._target_episode_command(profile_id, episode_id)
             if command and (command.get("state") == "committed" or command.get("schema_version") == "profile_command.v2" and command.get("publication_phase") != "preparing"):
                 code = "recovery_verification_required" if command["state"] == "prepared" else "persistence_failed"
-                raise OpenVikingError("发布目标缺失，禁止重建", code=code)
+                raise StorageError("发布目标缺失，禁止重建", code=code)
             return None
         cid = record.get("publication_command_id")
         if cid is not None:
             try:
                 command = read_object(self.client, self.uri.profile_command(cid))
             except (ResourceNotFound, ValueError, TypeError) as exc:
-                raise OpenVikingError("病程创建凭证不可读取", code="persistence_failed") from exc
+                raise StorageError("病程创建凭证不可读取", code="persistence_failed") from exc
             validate_command_record(command, cid, self.uri.user_root, profile_id)
             if command["action"] != "create_episode" or command["episode_id"] != episode_id or command["planned_record"] != record or command["expected_record"] is not None:
-                raise OpenVikingError("病程创建凭证不匹配", code="persistence_failed")
+                raise StorageError("病程创建凭证不匹配", code="persistence_failed")
             if command["state"] != "committed":
                 code = "persistence_failed" if command.get("publication_phase") == "preparing" else "workflow_busy"
-                raise OpenVikingError("病程尚未完成发布", code=code)
+                raise StorageError("病程尚未完成发布", code=code)
         self.verify_episode_events(profile_id, episode_id)
         return public_episode(record)
 
@@ -630,16 +630,16 @@ class OperatorProfileStore(IOperatorProfileStore):
         try:
             children = self.client.list_children_strict(root)
         except ResourceNotFound as exc:
-            raise OpenVikingError("病程根目录缺失，不能证明为空", code="persistence_failed") from exc
+            raise StorageError("病程根目录缺失，不能证明为空", code="persistence_failed") from exc
         for child in children:
             if not isinstance(child, dict) or not child.get("isDir"):
-                raise OpenVikingError("病程列表条目损坏", code="persistence_failed")
+                raise StorageError("病程列表条目损坏", code="persistence_failed")
             eid = child["uri"].rstrip("/").rsplit("/", 1)[-1]
             if child["uri"].rstrip("/") != self.uri.episode_dir(profile_id, eid):
-                raise OpenVikingError("病程目录跨作用域", code="persistence_failed")
+                raise StorageError("病程目录跨作用域", code="persistence_failed")
             try:
                 episode = self.get_episode(profile_id, eid)
-            except OpenVikingError as exc:
+            except StorageError as exc:
                 if exc.code == "workflow_busy":
                     continue
                 raise
@@ -647,7 +647,7 @@ class OperatorProfileStore(IOperatorProfileStore):
                 command = self._target_episode_command(profile_id, eid)
                 if command and command.get("schema_version") == "profile_command.v2" and command.get("publication_phase") == "preparing" and command["expected_record"] is None:
                     continue
-                raise OpenVikingError("孤儿病程目录缺少发布证据", code="persistence_failed")
+                raise StorageError("孤儿病程目录缺少发布证据", code="persistence_failed")
             results.append(episode)
         return sorted(results, key=lambda e: e.get("episode_id", ""))
 

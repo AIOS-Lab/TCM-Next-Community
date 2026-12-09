@@ -1,18 +1,4 @@
-"""core.health_probe
-
-系统组件真实探针：
-- 严格遵循《2026-10-30-端侧参照样品字段级SPEC》§11.1 / §15 的 HealthView.components。
-- 原则：没有实际检查过的组件只能是 `unknown`；检查失败必须是 `unavailable/failed`，
-  严禁把未验证组件写成 `ready`（健康页不得成为装饰）。
-- 依赖来源：
-  - ov_health / ov_ready：OpenViking `/health`、`/ready`
-  - fts：古籍 FTS 索引 SQLite 只读打开并确认存在业务表
-  - formula / cpm：处方库、中成药库文件存在且非空
-  - safety：Prompt 模板包与 review-policy 可加载（启动时已强制校验）
-  - providers：至少一个 provider 配置了非占位凭据
-  - business：业务读写依赖 OpenViking，OV 不可达时业务不得宣称就绪
-- 探针结果只对“同一 models 组件代”有效；凭据或模型配置换代后旧验证自动失效。
-"""
+"""Local SQLite and optional community asset health probes."""
 
 import sqlite3
 from functools import lru_cache
@@ -94,23 +80,16 @@ def _safety_component() -> Dict[str, Any]:
     return _component("ready")
 
 
-def _probe_ov(ov_health: Dict[str, Any]) -> tuple[Dict[str, Any], Dict[str, Any], bool]:
-    """返回 (ov_health 组件, ov_ready 组件, 是否可用作业务后端)"""
-    status = ov_health.get("status")
-    if status == "connected":
-        ov_health_component = _component("ready")
-        from app.storage import openviking_client
-
-        ready = openviking_client.check_ready()
-        if ready:
-            return ov_health_component, _component("ready"), True
-        return ov_health_component, _component(
-            "unavailable", REASON_DEPENDENCY_NOT_READY, ACTION_RESTART_SERVICE), False
-    if status == "unhealthy":
-        return (_component("failed", REASON_DEPENDENCY_UNREACHABLE, ACTION_RESTART_SERVICE),
-                _component("unavailable", REASON_DEPENDENCY_UNREACHABLE, ACTION_RESTART_SERVICE), False)
-    return (_component("unavailable", REASON_DEPENDENCY_UNREACHABLE, ACTION_RESTART_SERVICE),
-            _component("unknown", REASON_DEPENDENCY_UNREACHABLE, ACTION_RESTART_SERVICE), False)
+def probe_sqlite() -> Dict[str, Any]:
+    from app.storage.sqlite_db import get_default_db
+    try:
+        with get_default_db().transaction() as conn:
+            connected = conn.execute("SELECT 1").fetchone()[0] == 1
+            version = conn.execute("SELECT value FROM meta_info WHERE key='schema_version'").fetchone()
+        return {"status": "connected" if connected else "disconnected", "connected": connected,
+                "ready": connected and version is not None and version[0] == "1"}
+    except (sqlite3.Error, OSError):
+        return {"status": "disconnected", "connected": False, "ready": False}
 
 
 def _probe_providers() -> tuple[Dict[str, Any], int]:
@@ -132,26 +111,23 @@ def probe_components() -> Dict[str, Dict[str, Any]]:
     """执行全部真实探针。任何单项异常都降级为该组件失败，不影响其余组件。"""
     from app.chatcore.catalog import DEFAULT_JSONL_PATH as FORMULA_PATH
     from app.chatcore.cpm_catalog import DEFAULT_CPM_PATH
-    from app.storage import openviking_client
-
-    try:
-        ov_health_raw = openviking_client.check_health()
-    except Exception:  # noqa: BLE001
-        ov_health_raw = {"status": "disconnected", "error": "check_health_raised"}
-
-    ov_health, ov_ready, ov_usable = _probe_ov(ov_health_raw)
+    storage = probe_sqlite()
+    storage_health = _component("ready" if storage["connected"] else "unavailable")
+    storage_ready = _component("ready" if storage["ready"] else "unavailable")
     providers_component, _configured = _probe_providers()
 
     components: Dict[str, Dict[str, Any]] = {
         "sidecar": _component("ready"),
-        "ov_health": ov_health,
-        "ov_ready": ov_ready,
+        "storage_health": storage_health,
+        "ov_health": storage_health,
+        "storage_ready": storage_ready,
+        "ov_ready": storage_ready,
         "fts": _probe_fts(),
         "formula": _file_component(Path(FORMULA_PATH)),
         "cpm": _file_component(Path(DEFAULT_CPM_PATH)),
         "safety": _safety_component(),
         "providers": providers_component,
-        "business": _component("ready") if ov_usable else _component(
+        "business": _component("ready") if storage["ready"] else _component(
             "unavailable", REASON_DEPENDENCY_NOT_READY, ACTION_RESTART_SERVICE),
     }
     return components

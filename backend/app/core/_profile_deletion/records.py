@@ -3,7 +3,7 @@ from __future__ import annotations
 from app.storage.deletion_local import strict_json
 
 import json
-from app.storage.openviking_client import OpenVikingError
+from app.storage.local_document_store import StorageError
 from app.storage.profile_barrier import seal, verified, read_optional, content_profiles
 from .outcome import TIMING_KEYS, digest_matches
 
@@ -18,7 +18,7 @@ class RecordsMixin:
         else:
             self.client.write_content(uri, raw, mode="create" if create else "replace", wait=False)
         if read_optional(self.client, uri) != record:
-            raise OpenVikingError("删除凭证公开回读不一致", code="persistence_failed")
+            raise StorageError("删除凭证公开回读不一致", code="persistence_failed")
         return record
 
     def _load(self, kind, identifier, pid, instance):
@@ -30,7 +30,7 @@ class RecordsMixin:
                     raise ValueError('进度字段不完整')
                 return record
             if record.get("profile_id") != pid or record.get("instance_fingerprint") != instance or record.get("storage_scope") != self.uri.user_root:
-                raise OpenVikingError("删除凭证作用域不一致", code="command_conflict")
+                raise StorageError("删除凭证作用域不一致", code="command_conflict")
             # 已释放的 owner 不再是活动命令：对后续删除等同于不存在，但记录保留作审计。
             if kind == 'owners' and record.get('state') == 'released':
                 return None

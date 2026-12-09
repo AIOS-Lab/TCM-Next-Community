@@ -5,7 +5,7 @@
 - 单 Sidecar 进程内每会话写锁，严格互斥执行，防 sequence 竞争与覆盖
 - Command Journal 记录状态流转 (accepted -> processing -> completed | failed)
 - 同 command_id 幂等重放，异 command_id 冲突拒绝 (409)
-- OpenViking 公开 API 读写，严格通过 openviking_uri 构造器，杜绝直接拼写 URI
+- OpenViking 公开 API 读写，严格通过 local_uri 构造器，杜绝直接拼写 URI
 """
 
 import hashlib
@@ -22,13 +22,13 @@ from app.chatcore.schemas import (
     ChatCoreTopic,
 )
 from app.domain.events import content_hash
-from app.storage.openviking_client import (
-    OpenVikingError,
+from app.storage.local_document_store import (
+    StorageError,
     ResourceAlreadyExists,
     ResourceNotFound,
-    openviking_client,
+    local_document_client,
 )
-from app.storage.openviking_uri import openviking_uri
+from app.storage.local_document_store import local_uri
 
 
 def _sha256_text(text: str) -> str:
@@ -55,8 +55,8 @@ class ChatCoreStore:
     _topology_lock = threading.RLock()
 
     def __init__(self, client=None, uri=None):
-        self.client = client or openviking_client
-        self.uri = uri or openviking_uri
+        self.client = client or local_document_client
+        self.uri = uri or local_uri
         self._writer_locks = SessionSingleWriterLock()
 
     def get_session_lock(self, session_id: str) -> threading.Lock:
@@ -88,7 +88,7 @@ class ChatCoreStore:
             if existing:
                 return existing
             raise
-        except OpenVikingError as e:
+        except StorageError as e:
             raise RuntimeError(f"创建话题失败 [{uri}]: {e}") from e
         return topic
 
@@ -120,7 +120,7 @@ class ChatCoreStore:
             children = self.client.list_children(self.uri.chat_space_root())
         except ResourceNotFound:
             return []
-        except OpenVikingError as e:
+        except StorageError as e:
             raise RuntimeError(f"列出话题失败: {e}") from e
 
         tids = []
@@ -191,7 +191,7 @@ class ChatCoreStore:
                 if existing and existing.topic_id == topic_id and existing.title == session.title and existing.title_source == session.title_source:
                     return existing
                 raise ValueError("session_create_conflict")
-            except OpenVikingError as e:
+            except StorageError as e:
                 raise RuntimeError(f"创建会话失败 [{uri}]: {e}") from e
             return session
 
@@ -233,7 +233,7 @@ class ChatCoreStore:
             children = self.client.list_children(sessions_dir)
         except ResourceNotFound:
             return []
-        except OpenVikingError as e:
+        except StorageError as e:
             raise RuntimeError(f"列出会话失败: {e}") from e
 
         sids = []
@@ -290,7 +290,7 @@ class ChatCoreStore:
             try:
                 self.client.upsert_content(uri, content, wait=False)
                 return updated
-            except OpenVikingError as e:
+            except StorageError as e:
                 raise RuntimeError(f"更新会话标题失败 [{uri}]: {e}") from e
 
     def update_session_topic(self, session_id: str, topic_id: Optional[str], expected_revision: Optional[int] = None) -> Optional[ChatCoreSession]:
@@ -327,7 +327,7 @@ class ChatCoreStore:
         try:
             raw = self.client.read_content(uri)
             return ChatCoreCommand.model_validate_json(raw)
-        except (ResourceNotFound, OpenVikingError, ValueError):
+        except (ResourceNotFound, StorageError, ValueError):
             return None
 
     def save_command(self, session_id: str, command: ChatCoreCommand) -> str:
@@ -337,7 +337,7 @@ class ChatCoreStore:
         try:
             self.client.upsert_content(uri, content, wait=False)
             return "saved"
-        except OpenVikingError as e:
+        except StorageError as e:
             raise RuntimeError(f"保存命令日志失败 [{uri}]: {e}") from e
 
     # ---------------- 3. 消息持久化与序号管理 (Messages & Sequence) ----------------
@@ -348,7 +348,7 @@ class ChatCoreStore:
         items: List[ChatCoreMessage] = []
         try:
             children = self.client.list_children(dir_uri)
-        except (ResourceNotFound, OpenVikingError):
+        except (ResourceNotFound, StorageError):
             return []
 
         for ch in children:
@@ -431,7 +431,7 @@ class ChatCoreStore:
             if content_hash(json.loads(existing)) == content_hash(message.model_dump()):
                 return "idempotent_replay"
             raise ValueError(f"消息冲突：{uri} 已存在但内容不同")
-        except OpenVikingError as e:
+        except StorageError as e:
             raise RuntimeError(f"写入消息失败 [{uri}]: {e}") from e
 
     # ---------------- 4. 证据、Manifest 与 Artifact 快照 ----------------
@@ -448,7 +448,7 @@ class ChatCoreStore:
         try:
             self.client.upsert_content(uri, content, wait=False)
             return "saved"
-        except OpenVikingError as e:
+        except StorageError as e:
             raise RuntimeError(f"保存证据快照失败 [{uri}]: {e}") from e
 
     def get_evidence_snapshot(
@@ -475,7 +475,7 @@ class ChatCoreStore:
         try:
             self.client.upsert_content(uri, content, wait=False)
             return "saved"
-        except OpenVikingError as e:
+        except StorageError as e:
             raise RuntimeError(f"保存 Manifest 失败 [{uri}]: {e}") from e
 
     def get_manifest(
@@ -519,7 +519,7 @@ class ChatCoreStore:
         try:
             self.client.upsert_content(uri, content, wait=False)
             return "saved"
-        except OpenVikingError as e:
+        except StorageError as e:
             raise RuntimeError(f"保存 Artifact 失败 [{uri}]: {e}") from e
 
     def get_artifacts(self, session_id: str) -> List[Dict[str, Any]]:
@@ -528,7 +528,7 @@ class ChatCoreStore:
         items: List[Dict[str, Any]] = []
         try:
             children = self.client.list_children(dir_uri)
-        except (ResourceNotFound, OpenVikingError):
+        except (ResourceNotFound, StorageError):
             return []
 
         for ch in children:

@@ -1,8 +1,8 @@
 """Non-L3 review checkpoints through the OpenViking public adapter."""
 
 from app.domain.feedback import canonical_json_rfc8785
-from app.storage.openviking_client import ResourceNotFound
-from app.storage.openviking_uri import validate_id
+from app.storage.local_document_store import ResourceNotFound
+from app.storage.local_document_store import validate_id
 from app.storage.profile_barrier import assert_writable, storage_exclusive, strict_json
 from app.write_lock import serialized_write
 
@@ -52,9 +52,9 @@ def validate_review_resume(record, profile_id, episode_id, command_id):
 
 class ReviewResumeStore:
     def __init__(self, client=None, uri=None):
-        from app.storage import openviking_client, openviking_uri
-        self.client = client or openviking_client
-        self.uri = uri or openviking_uri
+        from app.storage import local_document_client, local_uri
+        self.client = client or local_document_client
+        self.uri = uri or local_uri
 
     def read(self, profile_id, episode_id, command_id):
         try:
