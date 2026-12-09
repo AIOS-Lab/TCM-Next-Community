@@ -1,4 +1,7 @@
-import React, { Component, Suspense, lazy, type ReactNode } from 'react';
+import CommunityDisclaimerModal, { hasAcceptedDisclaimer } from './components/CommunityDisclaimerModal';
+import { apiGet } from './lib/client';
+import type { ConfigView } from './components/SettingsModal/types';
+import React, { useEffect, useState, Component, Suspense, lazy, type ReactNode } from 'react';
 import { useWorkbenchStore } from './store/useWorkbenchStore';
 
 // 路由级代码分割：进入 /chatcore 不应先下载工作台全部业务模块，反之亦然。
@@ -79,11 +82,26 @@ class RootErrorBoundary extends Component<Props, State> {
 
 // 路由：支持工作台 (/workbench /) 与自由对话 (/chatcore /chat)
 export default function App() {
+  const [accepted, setAccepted] = useState(hasAcceptedDisclaimer);
+  useEffect(() => {
+    if (!accepted) return;
+    let active = true;
+    void apiGet<ConfigView>('/system/config').then(view => {
+      if (!active || !view?.config_public) return;
+      const providers = view.config_public.providers as Record<string, { enabled?: boolean; api_key?: string }> | undefined;
+      const configured = Object.entries(providers ?? {}).some(([id, provider]) =>
+        provider.enabled !== false && provider.api_key?.trim() !== 'YOUR_API_KEY_HERE' &&
+        (view.credentials?.[id]?.configured === true || Boolean(provider.api_key?.trim())));
+      if (!configured) useWorkbenchStore.getState().openSettings();
+    }).catch(() => { if (active) useWorkbenchStore.getState().openSettings(); });
+    return () => { active = false; };
+  }, [accepted]);
   const path = typeof window !== 'undefined' ? window.location.pathname : '/';
   const isChatCore = path.startsWith('/chatcore') || path.startsWith('/chat');
   const isSettingsOpen = useWorkbenchStore((s) => s.isSettingsOpen);
   const closeSettings = useWorkbenchStore((s) => s.closeSettings);
 
+  if (!accepted) return <CommunityDisclaimerModal onAccepted={() => setAccepted(true)} />;
   return (
     <RootErrorBoundary>
       <Suspense

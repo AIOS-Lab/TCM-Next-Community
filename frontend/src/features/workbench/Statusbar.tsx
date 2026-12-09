@@ -16,18 +16,15 @@ export default function Statusbar() {
     health?.sidecar?.status === 'online' ||
     health?.status === 'ready' ||
     health?.status === 'ok';
-  const ovOk =
-    components.ov_health?.status === 'ready' ||
-    components.ov_ready?.status === 'ready' ||
-    health?.openviking?.status === 'connected' ||
-    health?.openviking?.status === 'ready';
+  const storage = components.sqlite ?? components.storage;
+  const ovOk = storage?.status === 'ready';
 
   return (
     <footer className="statusbar">
       <span className="sb-item">
-        <span className={`sb-dot ${ovOk ? 'live' : 'stop'}`} />
+        <span className={`sb-dot ${ovOk ? 'live' : 'warn'}`} />
         <Database className="ic-14" style={{ marginLeft: 4 }} />
-        知识底座：{ovOk ? '已连接' : '未连接'}
+        SQLite 本地存储：{ovOk ? '已就绪' : '待检查'}
       </span>
       <span className="sb-item">
         <span className={`sb-dot ${sidecarOk ? 'live' : 'stop'}`} />

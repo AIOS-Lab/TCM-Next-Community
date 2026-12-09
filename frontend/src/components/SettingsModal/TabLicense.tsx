@@ -195,7 +195,7 @@ export default function TabLicense() {
           </div>
           <div className="settings-detail-23">
             <div>• 档案姓名与手机号码已由前门输入白名单 100% 物理隔离，绝对不进入任何大模型上下文或日志；</div>
-            <div>• 分析草稿与正式健康档案仅保存在您本地的 OpenViking 存储空间中，不与任何外部第三方服务器同步；</div>
+            <div>• 分析草稿与正式健康档案仅保存在您本地的 SQLite 单文件存储空间中，不与任何外部第三方服务器同步；</div>
             <div>• 大模型调用直接通过您配置的本地或私有 API 网关通信，无中间商转接。</div>
           </div>
         </div>

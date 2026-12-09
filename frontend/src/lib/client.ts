@@ -133,7 +133,10 @@ export async function apiPostWithStatus<T = unknown>(
     },
     timeoutMs,
   );
-  return { body: (await parse(res)) as T, status: res.status };
+  const data = await parse(res);
+  const quota = profileQuotaMessage(res.status, data);
+  if (quota) throw new Error(quota);
+  return { body: data as T, status: res.status };
 }
 
 export async function apiPut<T = unknown>(
@@ -168,4 +171,11 @@ export async function apiPatch<T = unknown>(
     timeoutMs,
   );
   return (await parse(res)) as T;
+}
+
+export const PROFILE_QUOTA_MESSAGE = '已达到社区版个人/家庭档案上限（8 份）。您可安全删除不再需要的旧档案以释放名额，或了解面向机构/诊所的无上限商业版。';
+export function profileQuotaMessage(status: number, body: unknown): string | null {
+  if (status !== 409 || !body || typeof body !== 'object') return null;
+  const data = body as { code?: string; error?: { code?: string }; detail?: { code?: string } };
+  return [data.code, data.error?.code, data.detail?.code].includes('PROFILE_QUOTA_EXCEEDED') ? PROFILE_QUOTA_MESSAGE : null;
 }

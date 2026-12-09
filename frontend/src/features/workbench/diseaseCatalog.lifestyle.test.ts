@@ -11,7 +11,7 @@ import {
   pinyinInitialsOf,
   validateAndLoadLifestyleAsset,
 } from './diseaseCatalog';
-import rawLifestyleData from '../../../../../config/clinical/lifestyle-navigation.json';
+import rawLifestyleData from '../../../../config/clinical/lifestyle-navigation.json';
 
 describe('T01 现代调理双轨菜单数据闭包与运行时校验 (WP1)', () => {
   it('传统目录零漂移：保持 11 组与 103 项', () => {

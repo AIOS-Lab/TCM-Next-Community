@@ -1,3 +1,4 @@
+import { profileQuotaMessage } from '../lib/client';
 // 样品公开接口：新调用同时检查 HTTP 状态，令牌只保留在页面内存。
 import { getBase, COMMAND_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, DELETION_TIMEOUT_MS, FEEDBACK_ACTION_TIMEOUT_MS } from '../lib/client';
 export type { EpisodeHistoryEntry, EpisodeHistorySummaryResponse } from '../types/api';
@@ -245,6 +246,8 @@ export async function sampleResponse<T>(path: string, body?: unknown, method = b
       } catch {
         throw new SampleApiError('service_unreachable', '服务响应格式异常，请稍后重试', response.status);
       }
+      const quota = profileQuotaMessage(response.status, data);
+      if (quota) throw new SampleApiError('PROFILE_QUOTA_EXCEEDED', quota, response.status, data);
       if (!response.ok) {
         const error = data.error || data.detail || data;
         if (authenticated && isAuthFailure(response.status, error)) {

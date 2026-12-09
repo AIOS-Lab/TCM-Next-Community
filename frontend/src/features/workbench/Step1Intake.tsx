@@ -138,8 +138,9 @@ export default function Step1Intake() {
         profileCommand.current = undefined;
       }
       window.dispatchEvent(new Event('tcm-profile-list-changed'));
-    } catch {
-      setContactError('档案暂未保存，请重试。');
+    } catch (error) {
+      setContactError(error instanceof Error && 'code' in error && error.code === 'PROFILE_QUOTA_EXCEEDED'
+        ? error.message : '档案暂未保存，请重试。');
     } finally { setSavingProfile(false); }
   };
 

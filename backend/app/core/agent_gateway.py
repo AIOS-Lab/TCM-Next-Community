@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app.agents import ProviderAdapter, make_llm_client
+from app.agents.resilience import AgentCancelledError, check_cancelled
 from app.agents import agent_runtime
 from app.agents.llm_client import LLMProviderError, ProviderErrorCategory
 from app.agents.provider_adapter import test_provider_connection as provider_connection_test
@@ -48,7 +49,9 @@ class AgentGateway:
         return (thaw_unit_rules(operation_snapshot.weights_and_measures),
                 thaw_unit_rules(operation_snapshot.traditional_units))
 
-    def __init__(self, mode: Optional[str] = None, client=None):
+    def __init__(self, mode: Optional[str] = None, client=None, *, cancel_event=None, is_cancelled=None):
+        self.cancel_event = cancel_event
+        self.is_cancelled = is_cancelled
         self.mode = mode or config_manager.config.agents.mode
         self._client = client
         self._seat_clients: Dict[Any, Any] = {}
@@ -110,8 +113,12 @@ class AgentGateway:
 
     def seat_client(self, seat: str, operation_snapshot: Optional[ModelOperationSnapshot] = None):
         """按操作快照取供应商客户端；同操作后续席位不得读取更新后的全局配置。"""
+        check_cancelled(self.cancel_event, self.is_cancelled)
         self._require_model_runtime(seat)
         if self._client is not None:
+            if isinstance(self._client, ProviderAdapter):
+                self._client.cancel_event = self.cancel_event
+                self._client.is_cancelled = self.is_cancelled
             return self._client
         snapshot = operation_snapshot or self.capture_operation_snapshot()
         route_id = {
@@ -133,7 +140,10 @@ class AgentGateway:
                     "timeout_ms": route.timeout_ms,
                 },
             )
-        return self._seat_clients[cache_key]
+        client = self._seat_clients[cache_key]
+        client.cancel_event = self.cancel_event
+        client.is_cancelled = self.is_cancelled
+        return client
 
     @property
     def client(self):
@@ -151,10 +161,12 @@ class AgentGateway:
 
     # ---------------- 内部 ----------------
 
-    @staticmethod
-    def _wrap(seat: str, fn, *args, **kwargs) -> Dict[str, Any]:
+    def _wrap(self, seat: str, fn, *args, **kwargs) -> Dict[str, Any]:
+        check_cancelled(self.cancel_event, self.is_cancelled)
         try:
-            return fn(*args, **kwargs)
+            result = fn(*args, **kwargs)
+            check_cancelled(self.cancel_event, self.is_cancelled)
+            return result
         except LLMProviderError as e:
             raise ModelSeatFailure(seat, e.category.value, str(e)) from e
 
@@ -164,6 +176,7 @@ class AgentGateway:
         self, payload: Dict[str, Any], *, operation_snapshot: Optional[ModelOperationSnapshot] = None,
         timeout_ms: Optional[int] = None,
     ) -> Dict[str, Any]:
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             raise ModelSeatFailure(self.SEAT_UI, "route_unavailable", "补问需要已启用配对与 Provider 模式")
         return self._wrap(
@@ -195,6 +208,7 @@ class AgentGateway:
         Stub 模式返回**配置驱动的预置问法**（ADR-006 要求问法资产配置化）；
         Provider 模式调用真实 UI Agent 生成适配当前主诉的动态追问。
         """
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             return self._stub_ui_questions(chief_complaint, facts, missing_required or [])
         return self._wrap(
@@ -210,6 +224,7 @@ class AgentGateway:
     def run_feedback_ui(self, payload: Dict[str, Any], *, invocation_id: str,
                         operation_snapshot: Optional[ModelOperationSnapshot] = None) -> Dict[str, Any]:
         """真实复诊临时交流；不走会写调用遥测的正式接诊 runtime。"""
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             raise ModelSeatFailure(self.SEAT_UI, "dependency_unready", "临时复诊不使用固定问题桩")
         from app.core.feedback_ui_agent import run_feedback_ui_agent
@@ -222,6 +237,7 @@ class AgentGateway:
     def run_follow_up_surface(self, payload: Dict[str, Any], *, invocation_id: str,
                               operation_snapshot: Optional[ModelOperationSnapshot] = None) -> Dict[str, Any]:
         """连续分析工作面生成；stub 模式拒绝冒充真实模型输出。"""
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             raise ModelSeatFailure(self.SEAT_UI, "dependency_unready", "连续分析不使用固定问题桩")
         from app.core.follow_up_surface_agent import run_follow_up_surface_agent
@@ -251,6 +267,7 @@ class AgentGateway:
         「用假数据冒充模型输出」，违反 AGENTS.md「失败不假成功」红线。因此 stub 模式
         直接抛 ModelSeatFailure，由装配端点映射为 model_failed（503）并留在 Step 1。
         """
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             raise ModelSeatFailure(
                 self.SEAT_UI, "stub_mode_no_assembly",
@@ -319,6 +336,7 @@ class AgentGateway:
         operation_snapshot: Optional[ModelOperationSnapshot] = None,
     ) -> Dict[str, Any]:
         """推理席：产出候选方案（支持 reasoning、retry_reasoning、adjustment）。两模式返回同一超集契约。"""
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             result = stub_llm_client.run_inference(
                 facts, round_no=round_no, invocation_id=invocation_id, task_type=task_type,
@@ -367,6 +385,7 @@ class AgentGateway:
         operation_snapshot: Optional[ModelOperationSnapshot] = None,
     ) -> Dict[str, Any]:
         """审验席：非对抗有限核对并输出四态。不得替推理席改方后直接 pass。"""
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             if operation_snapshot is not None:
                 weights, units = self.snapshot_unit_rules(operation_snapshot)
@@ -402,6 +421,7 @@ class AgentGateway:
         operation_snapshot: Optional[ModelOperationSnapshot] = None,
     ) -> Dict[str, Any]:
         """推理席红标反问答复（两模式返回同一超集契约）。"""
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             if operation_snapshot is not None:
                 weights, units = self.snapshot_unit_rules(operation_snapshot)
@@ -456,6 +476,7 @@ class AgentGateway:
         「用假数据冒充模型输出」。失败由 consult_service 映射为 model_failed（503），
         由操作者决定是否重试（SPEC §6.7「失败如实」）。
         """
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             raise ModelSeatFailure(
                 self.SEAT_REASONING, "stub_mode_no_consult",
@@ -488,6 +509,7 @@ class AgentGateway:
         operation_snapshot: Optional[ModelOperationSnapshot] = None,
     ) -> Dict[str, Any]:
         """伴生 Agent：利用操作者阅读主方空窗，推导伴生成药建议。"""
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             return {
                 "condition_understood": "暂无煎药条件，需寻求同治法中成药过渡方案",
@@ -525,6 +547,7 @@ class AgentGateway:
         operation_snapshot: Optional[ModelOperationSnapshot] = None,
     ) -> Dict[str, Any]:
         """自由对话深度推理席（大纲 §8.3 / §8.4）：真实 Provider 与确定性 Stub 双模。"""
+        check_cancelled(self.cancel_event, self.is_cancelled)
         if not self.is_provider_mode:
             refs = [s.evidence_id for s in getattr(evidence_bundle, "sources", [])][:2]
             inv = invocation_id or f"inv-{uuid.uuid4().hex[:12]}"

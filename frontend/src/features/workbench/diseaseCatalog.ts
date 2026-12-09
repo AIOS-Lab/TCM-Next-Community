@@ -10,8 +10,8 @@
 // 4. diseaseId 同时作为快车道规则资产的挂载键。
 
 import { pinyin } from 'pinyin-pro';
-import rawLifestyleData from '../../../../../config/clinical/lifestyle-navigation.json';
-import rawTraditionalData from '../../../../../config/clinical/traditional-navigation.json';
+import rawLifestyleData from '../../../../config/clinical/lifestyle-navigation.json';
+import rawTraditionalData from '../../../../config/clinical/traditional-navigation.json';
 
 export interface ClinicalEntryGroup {
   groupId: string;

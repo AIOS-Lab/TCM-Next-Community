@@ -14,6 +14,7 @@ from app.api.schemas.profile_payloads import (
     ProfileCreatePayload,
     ProfilePatchPayload,
 )
+from app.core.quota_gate import ProfileQuotaExceededError
 from app.core.profile_command_service import ProfileCommandError, ProfileCommandService
 from app.core.profile_deletion_service import preview_profile_deletion, profile_deletion_service
 from app.domain.feedback import Id, canonical_json_rfc8785, sha256_hex
@@ -325,6 +326,8 @@ async def _profile_command(action, payload, profile_id=None):
             body["profile"].pop("phone", None)
         return JSONResponse(status_code=http_status, content=body,
                             headers={"Idempotent-Replay": "true"} if replay else {})
+    except ProfileQuotaExceededError as exc:
+        return JSONResponse(status_code=409, content=exc.to_dict())
     except ProfileCommandError as exc:
         return ep('_feedback_error', _feedback_error)(exc.status_code, exc.code, str(exc))
     except ResourceNotFound:

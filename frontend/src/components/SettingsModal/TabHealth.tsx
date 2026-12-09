@@ -37,7 +37,7 @@ export default function TabHealth({ config, onChange, savedConfig, runtimeRules 
 
   const components = health?.components ?? {};
   const sidecarOk = components.sidecar?.status === 'ready';
-  const ovHealth = components.ov_health;
+  const ovHealth = components.sqlite ?? components.storage;
   const ovOk = ovHealth?.status === 'ready';
   const pendingRestart = health?.pending_restart ?? [];
   const repairMode = health?.startup_mode === 'repair';
@@ -107,17 +107,17 @@ export default function TabHealth({ config, onChange, savedConfig, runtimeRules 
                 <Database size={14} color="var(--accent)" />
                 <span className="settings-detail-17">知识与档案存储</span>
               </div>
-              <span className={`settings-badge ${ovOk ? 'healthy' : 'degraded'}`}>
-                {ovOk ? '已连接' : '未连接/降级'}
+              <span className={`settings-badge ${ovOk ? 'healthy' : ovHealth ? 'degraded' : ''}`}>
+                {ovOk ? '本地存储就绪' : ovHealth ? '本地存储待检查' : '待检查'}
               </span>
             </div>
             <div className="settings-detail-18">
-              端口: {config.openviking.port} · 超时: {config.openviking.timeout_ms}ms
+              社区版单文件 SQLite 本地存储
             </div>
             <div className="settings-label-sub">
               {ovOk
-                ? '本地知识与档案存储'
-                : '暂时无法连接，请检查服务后刷新'}
+                ? 'SQLite 本地档案存储'
+                : '请刷新本地存储检查，无需启动额外存储服务'}
             </div>
           </div>
 

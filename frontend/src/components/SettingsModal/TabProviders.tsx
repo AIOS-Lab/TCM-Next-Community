@@ -37,7 +37,7 @@ function emptyRoutes(config: SystemConfig): Record<'intake' | 'reasoning' | 'rev
 }
 
 export default function TabProviders({ config, onChange }: TabProvidersProps) {
-  const [activeProviderKey, setActiveProviderKey] = useState<string>('cpa');
+  const [activeProviderKey, setActiveProviderKey] = useState<string>(() => Object.keys(config.providers)[0] || 'openai');
   const [showKey, setShowKey] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
   const [testResult, setTestResult] = useState<ProviderTestResult | null>(null);
@@ -127,6 +127,16 @@ export default function TabProviders({ config, onChange }: TabProvidersProps) {
 
   return (
     <div className="settings-tab-pane">
+      <div className="settings-section">
+        <label htmlFor="community-provider-template">OpenAI 兼容接口预置模板</label>
+        <select id="community-provider-template" defaultValue="" onChange={event => {
+          const template = event.target.value;
+          if (!template) return;
+          setTestResult(null);
+          updateProvider({ api_base: template === 'openai' ? 'https://api.openai.com/v1' : template === 'deepseek' ? 'https://api.deepseek.com/v1' : '', model_chat: template === 'deepseek' ? 'deepseek-chat' : template === 'openai' ? 'gpt-4o-mini' : '', model_reasoner: template === 'deepseek' ? 'deepseek-reasoner' : template === 'openai' ? 'gpt-4o-mini' : '', models: {} });
+        }}><option value="">选择模板</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="custom">自定义兼容端点</option></select>
+        <p>密钥自行配置，调用费用自理。填写后可使用下方连接测试；测试会调用您指定的模型服务。</p>
+      </div>
       <div className="settings-section">
         <div className="settings-section-title"><span>系统执行模式</span></div>
         <div className="settings-test-status">

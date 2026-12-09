@@ -185,6 +185,8 @@ class AgentsConfig(BaseModel):
     """
 
     mode: str = Field(default="stub", pattern="^(stub|provider)$")
+    max_retries: int = Field(default=2, ge=0)
+    timeout_ms: int = Field(default=60000, gt=0)
     ui_provider: str = Field(default="deepseek")
     reasoning_provider: str = Field(default="deepseek")
     review_provider: str = Field(default="deepseek")

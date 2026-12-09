@@ -23,6 +23,7 @@ from app.agents.llm_client import (
     ProviderErrorCategory,
 )
 from app.core.config_manager import config_manager
+from app.agents.resilience import AgentCancelledError, check_cancelled, retry_limit, RETRYABLE
 
 
 def _mask_key(api_key: str) -> str:
@@ -106,18 +107,28 @@ class ProviderAdapter(ILLMClient):
         return self.model_chat
 
     def _default_timeout_s(self) -> float:
-        """未显式传 timeout 时的单次调用上限，取自配置（禁止写死）。
+        ms = self.timeout_ms or getattr(config_manager.config.agents, "timeout_ms", 60000)
+        return float(ms) / 1000.0
 
-        真源：`engineering_thresholds.provider_request_timeout_ms`。缺省回落到历史值 120s，
-        以保持未配置环境的行为不变。
-        """
-        if self.timeout_ms:
-            return float(self.timeout_ms) / 1000.0
-        ms = config_manager.config.engineering_thresholds.get("provider_request_timeout_ms", 120000)
-        try:
-            return float(ms) / 1000.0
-        except (TypeError, ValueError):
-            return 120.0
+    @property
+    def max_retries(self):
+        return retry_limit()
+
+    def complete(self, system_prompt, user_prompt, *, cancel_event=None,
+                 is_cancelled=None, **kwargs):
+        cancel_event = cancel_event if cancel_event is not None else getattr(self, "cancel_event", None)
+        is_cancelled = is_cancelled if is_cancelled is not None else getattr(self, "is_cancelled", None)
+        for attempt in range(self.max_retries + 1):
+            check_cancelled(cancel_event, is_cancelled)
+            try:
+                result = self._complete_once(system_prompt, user_prompt, **kwargs)
+            except LLMProviderError as exc:
+                check_cancelled(cancel_event, is_cancelled)
+                if exc.category not in RETRYABLE or attempt >= self.max_retries:
+                    raise
+            else:
+                check_cancelled(cancel_event, is_cancelled)
+                return result
 
     def _client(self, timeout: float) -> httpx.Client:
         headers = {
@@ -128,7 +139,7 @@ class ProviderAdapter(ILLMClient):
             return httpx.Client(timeout=timeout, headers=headers, transport=self._transport)
         return httpx.Client(timeout=timeout, headers=headers)
 
-    def complete(
+    def _complete_once(
         self,
         system_prompt: str,
         user_prompt: str,

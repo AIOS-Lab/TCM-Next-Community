@@ -1,0 +1,1956 @@
+{
+  "schema_version": "workbench_navigation.v1",
+  "revision": "2026-11-24",
+  "groups": [
+    {
+      "id": "resp",
+      "label": "外感呼吸",
+      "axis": "clinical",
+      "axisDetail": "location",
+      "iconToken": "wind",
+      "order": 1,
+      "enabled": true
+    },
+    {
+      "id": "gi",
+      "label": "脾胃消化",
+      "axis": "clinical",
+      "axisDetail": "location",
+      "iconToken": "utensils",
+      "order": 2,
+      "enabled": true
+    },
+    {
+      "id": "psy",
+      "label": "心胸神志",
+      "axis": "clinical",
+      "axisDetail": "emotion",
+      "iconToken": "heart-pulse",
+      "order": 3,
+      "enabled": true
+    },
+    {
+      "id": "ent",
+      "label": "头面五官",
+      "axis": "clinical",
+      "axisDetail": "location",
+      "iconToken": "eye",
+      "order": 4,
+      "enabled": true
+    },
+    {
+      "id": "ortho",
+      "label": "颈肩腰腿",
+      "axis": "clinical",
+      "axisDetail": "location",
+      "iconToken": "bone",
+      "order": 5,
+      "enabled": true
+    },
+    {
+      "id": "uro",
+      "label": "肾系水便",
+      "axis": "clinical",
+      "axisDetail": "location",
+      "iconToken": "droplets",
+      "order": 6,
+      "enabled": true
+    },
+    {
+      "id": "derm",
+      "label": "皮肤疮疹",
+      "axis": "clinical",
+      "axisDetail": "location",
+      "iconToken": "layers",
+      "order": 7,
+      "enabled": true
+    },
+    {
+      "id": "gyn",
+      "label": "妇科调理",
+      "axis": "population",
+      "iconToken": "venus",
+      "order": 8,
+      "enabled": true
+    },
+    {
+      "id": "ped",
+      "label": "小儿疾患",
+      "axis": "population",
+      "iconToken": "baby",
+      "order": 9,
+      "enabled": true
+    },
+    {
+      "id": "ton",
+      "label": "体质虚损",
+      "axis": "scenario",
+      "iconToken": "battery-charging",
+      "order": 10,
+      "enabled": true
+    },
+    {
+      "id": "emer",
+      "label": "危急重症",
+      "axis": "safety",
+      "iconToken": "siren",
+      "order": 11,
+      "enabled": true
+    }
+  ],
+  "entries": [
+    {
+      "diseaseId": "resp_common_cold",
+      "groupIds": [
+        "resp"
+      ],
+      "plainLabel": "普通感冒 / 伤风受凉",
+      "tcmLabel": "伤风",
+      "aliases": [
+        "普通感冒",
+        "伤风受凉"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A01.01.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "resp_influenza",
+      "groupIds": [
+        "resp"
+      ],
+      "plainLabel": "时行流感 / 浑身酸痛",
+      "tcmLabel": "时行感冒",
+      "aliases": [
+        "时行流感",
+        "浑身酸痛"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A01.01.01.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "resp_cough",
+      "groupIds": [
+        "resp"
+      ],
+      "plainLabel": "急慢性咳嗽 / 咳痰",
+      "tcmLabel": "咳嗽",
+      "aliases": [
+        "急慢性咳嗽",
+        "咳痰"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.01.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "resp_dyspnea",
+      "groupIds": [
+        "resp"
+      ],
+      "plainLabel": "气喘促急 / 胸闷不能卧",
+      "tcmLabel": "喘证",
+      "aliases": [
+        "气喘促急",
+        "胸闷不能卧"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.01.04",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "resp_asthma",
+      "groupIds": [
+        "resp"
+      ],
+      "plainLabel": "反复气喘痰鸣 / 哮病",
+      "tcmLabel": "哮病",
+      "aliases": [
+        "反复气喘痰鸣",
+        "哮病"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.01.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "resp_sore_throat",
+      "groupIds": [
+        "resp"
+      ],
+      "plainLabel": "咽喉肿痛 / 声音嘶哑",
+      "tcmLabel": "喉痹",
+      "aliases": [
+        "咽喉肿痛",
+        "声音嘶哑"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A14.01 / A14.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "resp_allergic_rhinitis",
+      "groupIds": [
+        "resp"
+      ],
+      "plainLabel": "过敏性鼻炎 / 鼻塞流清涕",
+      "tcmLabel": "鼻鼽",
+      "aliases": [
+        "过敏性鼻炎",
+        "鼻塞流清涕"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A13.01.04",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "resp_sinusitis",
+      "groupIds": [
+        "resp"
+      ],
+      "plainLabel": "慢性鼻窦炎 / 流黄浊涕",
+      "tcmLabel": "鼻渊",
+      "aliases": [
+        "慢性鼻窦炎",
+        "流黄浊涕"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A13.01.05",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "resp_copd",
+      "groupIds": [
+        "resp"
+      ],
+      "plainLabel": "久咳肺虚 / 慢性咳喘",
+      "tcmLabel": "肺胀",
+      "aliases": [
+        "久咳肺虚",
+        "慢性咳喘"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.01.07",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "resp_summer_heat_damp",
+      "groupIds": [
+        "resp"
+      ],
+      "plainLabel": "暑湿感冒 / 头重身倦",
+      "tcmLabel": "暑湿病",
+      "aliases": [
+        "暑湿感冒",
+        "头重身倦"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A01.01.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_gastric_pain",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "胃脘隐痛 / 冷痛受寒",
+      "tcmLabel": "胃痛",
+      "aliases": [
+        "胃脘隐痛",
+        "冷痛受寒"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.03.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_fullness",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "胃胀满闷 / 摸着不痛",
+      "tcmLabel": "痞满",
+      "aliases": [
+        "胃胀满闷",
+        "摸着不痛"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.03.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_acid_reflux",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "胃酸反流 / 烧心嗳气",
+      "tcmLabel": "吐酸",
+      "aliases": [
+        "胃酸反流",
+        "烧心嗳气"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.03.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_nausea_vomiting",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "恶心干呕 / 频频打嗝",
+      "tcmLabel": "呕吐",
+      "aliases": [
+        "恶心干呕",
+        "频频打嗝"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.03.05",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_abdominal_pain",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "腹部冷痛 / 胀痛阵发",
+      "tcmLabel": "腹痛",
+      "aliases": [
+        "腹部冷痛",
+        "胀痛阵发"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.03.09",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_diarrhea",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "急慢性腹泻 / 便溏水泻",
+      "tcmLabel": "泄泻",
+      "aliases": [
+        "急慢性腹泻",
+        "便溏水泻"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.03.11",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_dysentery",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "下利赤白 / 里急后重",
+      "tcmLabel": "痢疾",
+      "aliases": [
+        "下利赤白",
+        "里急后重"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.03.12",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_constipation",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "大便干结 / 几天解一次",
+      "tcmLabel": "便秘",
+      "aliases": [
+        "大便干结",
+        "几天解一次"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.03.13",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_indigestion",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "消化不良 / 不想吃饭",
+      "tcmLabel": "纳呆",
+      "aliases": [
+        "消化不良",
+        "不想吃饭"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.03.14",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_gastroptosis",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "胃下垂 / 饭后腹胀坠重",
+      "tcmLabel": "胃缓",
+      "aliases": [
+        "胃下垂",
+        "饭后腹胀坠重"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.03.15",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gi_tympanites",
+      "groupIds": [
+        "gi"
+      ],
+      "plainLabel": "腹大胀满 / 腹部胀筋",
+      "tcmLabel": "鼓胀",
+      "aliases": [
+        "腹大胀满",
+        "腹部胀筋"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.04.04",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "psy_palpitation",
+      "groupIds": [
+        "psy"
+      ],
+      "plainLabel": "心慌心跳快 / 怔忡不安",
+      "tcmLabel": "心悸",
+      "aliases": [
+        "心慌心跳快",
+        "怔忡不安"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.02.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "psy_chest_pain",
+      "groupIds": [
+        "psy"
+      ],
+      "plainLabel": "胸闷胸痛 / 憋气叹息",
+      "tcmLabel": "胸痹",
+      "aliases": [
+        "胸闷胸痛",
+        "憋气叹息"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.02.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "psy_insomnia_falling",
+      "groupIds": [
+        "psy"
+      ],
+      "plainLabel": "入睡困难 / 彻夜不眠",
+      "tcmLabel": "不寐",
+      "aliases": [
+        "入睡困难",
+        "彻夜不眠"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.02.04",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "psy_insomnia_dream",
+      "groupIds": [
+        "psy"
+      ],
+      "plainLabel": "多梦易醒 / 醒后难睡",
+      "tcmLabel": "不寐",
+      "aliases": [
+        "多梦易醒",
+        "醒后难睡"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.02.04.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "psy_depression",
+      "groupIds": [
+        "psy"
+      ],
+      "plainLabel": "情绪低落 / 经常叹气",
+      "tcmLabel": "郁证",
+      "aliases": [
+        "情绪低落",
+        "经常叹气"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A05.01.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "psy_anxiety",
+      "groupIds": [
+        "psy"
+      ],
+      "plainLabel": "心烦易怒 / 焦虑不安",
+      "tcmLabel": "脏躁",
+      "aliases": [
+        "心烦易怒",
+        "焦虑不安"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A05.01.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "psy_amnesia",
+      "groupIds": [
+        "psy"
+      ],
+      "plainLabel": "健忘恍惚 / 脑力减退",
+      "tcmLabel": "健忘",
+      "aliases": [
+        "健忘恍惚",
+        "脑力减退"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.02.05",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "psy_hypochondriac_pain",
+      "groupIds": [
+        "psy"
+      ],
+      "plainLabel": "胁肋胀痛 / 情绪诱发",
+      "tcmLabel": "胁痛",
+      "aliases": [
+        "胁肋胀痛",
+        "情绪诱发"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.04.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "psy_jaundice",
+      "groupIds": [
+        "psy"
+      ],
+      "plainLabel": "巩膜发黄 / 小便深黄",
+      "tcmLabel": "黄疸",
+      "aliases": [
+        "巩膜发黄",
+        "小便深黄"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.04.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "psy_tremor",
+      "groupIds": [
+        "psy"
+      ],
+      "plainLabel": "手足震颤 / 肢体拘挛",
+      "tcmLabel": "颤证",
+      "aliases": [
+        "手足震颤",
+        "肢体拘挛"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.04.07",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ent_migraine",
+      "groupIds": [
+        "ent"
+      ],
+      "plainLabel": "偏头痛 / 太阳穴跳痛",
+      "tcmLabel": "头痛",
+      "aliases": [
+        "偏头痛",
+        "太阳穴跳痛"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A07.01.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ent_vertex_headache",
+      "groupIds": [
+        "ent"
+      ],
+      "plainLabel": "前额头痛 / 巅顶头痛",
+      "tcmLabel": "头痛",
+      "aliases": [
+        "前额头痛",
+        "巅顶头痛"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A07.01.01.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ent_dizziness",
+      "groupIds": [
+        "ent"
+      ],
+      "plainLabel": "头晕目眩 / 天旋地转",
+      "tcmLabel": "眩晕",
+      "aliases": [
+        "头晕目眩",
+        "天旋地转"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.04.05",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ent_tinnitus",
+      "groupIds": [
+        "ent"
+      ],
+      "plainLabel": "耳鸣耳聋 / 蝉鸣夜响",
+      "tcmLabel": "耳鸣",
+      "aliases": [
+        "耳鸣耳聋",
+        "蝉鸣夜响"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A12.01.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ent_conjunctivitis",
+      "groupIds": [
+        "ent"
+      ],
+      "plainLabel": "眼睛红肿干涩 / 怕光",
+      "tcmLabel": "目赤肿痛",
+      "aliases": [
+        "眼睛红肿干涩",
+        "怕光"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A11.01.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ent_blurred_vision",
+      "groupIds": [
+        "ent"
+      ],
+      "plainLabel": "视物模糊 / 迎风流泪",
+      "tcmLabel": "视瞻昏渺",
+      "aliases": [
+        "视物模糊",
+        "迎风流泪"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A11.02.04",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ent_aphthous_ulcer",
+      "groupIds": [
+        "ent"
+      ],
+      "plainLabel": "复发性口疮 / 舌面生疮",
+      "tcmLabel": "口疮",
+      "aliases": [
+        "复发性口疮",
+        "舌面生疮"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A15.01.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ent_toothache",
+      "groupIds": [
+        "ent"
+      ],
+      "plainLabel": "牙龈肿痛 / 冷热牙酸",
+      "tcmLabel": "牙痛",
+      "aliases": [
+        "牙龈肿痛",
+        "冷热牙酸"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A15.02.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ent_plum_stone_throat",
+      "groupIds": [
+        "ent"
+      ],
+      "plainLabel": "嗓子卡东西 / 咽不下",
+      "tcmLabel": "梅核气",
+      "aliases": [
+        "嗓子卡东西",
+        "咽不下"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A14.02.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ent_facial_paralysis",
+      "groupIds": [
+        "ent"
+      ],
+      "plainLabel": "突然嘴歪眼斜 / 说话漏风",
+      "tcmLabel": "面瘫",
+      "aliases": [
+        "突然嘴歪眼斜",
+        "说话漏风"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.04.06",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ortho_cervical",
+      "groupIds": [
+        "ortho"
+      ],
+      "plainLabel": "颈椎僵痛 / 落枕转头难",
+      "tcmLabel": "项痹",
+      "aliases": [
+        "颈椎僵痛",
+        "落枕转头难"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A07.02.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ortho_shoulder",
+      "groupIds": [
+        "ortho"
+      ],
+      "plainLabel": "肩部酸痛 / 手臂抬不起",
+      "tcmLabel": "肩痹",
+      "aliases": [
+        "肩部酸痛",
+        "手臂抬不起"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A07.02.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ortho_lumbago_cold",
+      "groupIds": [
+        "ortho"
+      ],
+      "plainLabel": "腰膝冷痛 / 遇冷阴雨加剧",
+      "tcmLabel": "腰痛",
+      "aliases": [
+        "腰膝冷痛",
+        "遇冷阴雨加剧"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A07.02.05",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ortho_sciatica",
+      "groupIds": [
+        "ortho"
+      ],
+      "plainLabel": "腰痛连带大腿放电扯痛",
+      "tcmLabel": "腰腿痛",
+      "aliases": [
+        "腰痛连带大腿放电扯痛"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A07.02.05.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ortho_gout",
+      "groupIds": [
+        "ortho"
+      ],
+      "plainLabel": "关节红肿热痛 / 痛风发作",
+      "tcmLabel": "痛风",
+      "aliases": [
+        "关节红肿热痛",
+        "痛风发作"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.11",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ortho_rheumatoid",
+      "groupIds": [
+        "ortho"
+      ],
+      "plainLabel": "全身关节游走窜痛 / 风湿",
+      "tcmLabel": "痹证",
+      "aliases": [
+        "全身关节游走窜痛",
+        "风湿"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.09",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ortho_knee_weakness",
+      "groupIds": [
+        "ortho"
+      ],
+      "plainLabel": "腰膝酸软 / 腿软无力",
+      "tcmLabel": "腰痛",
+      "aliases": [
+        "腰膝酸软",
+        "腿软无力"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A07.02.05.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ortho_numbness",
+      "groupIds": [
+        "ortho"
+      ],
+      "plainLabel": "手脚发麻 / 四肢沉重",
+      "tcmLabel": "麻木",
+      "aliases": [
+        "手脚发麻",
+        "四肢沉重"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A07.02.06",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ortho_cramp",
+      "groupIds": [
+        "ortho"
+      ],
+      "plainLabel": "下肢抽筋 / 转筋拘急",
+      "tcmLabel": "转筋",
+      "aliases": [
+        "下肢抽筋",
+        "转筋拘急"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A07.02.07",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ortho_trauma",
+      "groupIds": [
+        "ortho"
+      ],
+      "plainLabel": "跌打扭伤 / 局部瘀肿青紫",
+      "tcmLabel": "跌打损伤",
+      "aliases": [
+        "跌打扭伤",
+        "局部瘀肿青紫"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "外科外伤类",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "uro_edema",
+      "groupIds": [
+        "uro"
+      ],
+      "plainLabel": "早起眼皮肿 / 下肢凹陷浮肿",
+      "tcmLabel": "水肿",
+      "aliases": [
+        "早起眼皮肿",
+        "下肢凹陷浮肿"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.05.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "uro_urinary_infection",
+      "groupIds": [
+        "uro"
+      ],
+      "plainLabel": "尿频尿急 / 小便灼痛尿黄",
+      "tcmLabel": "淋证",
+      "aliases": [
+        "尿频尿急",
+        "小便灼痛尿黄"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.05.02.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "uro_hematuria",
+      "groupIds": [
+        "uro"
+      ],
+      "plainLabel": "小便带血 / 刺痛有血块",
+      "tcmLabel": "血淋",
+      "aliases": [
+        "小便带血",
+        "刺痛有血块"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.05.02.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "uro_calculus",
+      "groupIds": [
+        "uro"
+      ],
+      "plainLabel": "腰部剧痛难忍 / 尿路结石",
+      "tcmLabel": "石淋",
+      "aliases": [
+        "腰部剧痛难忍",
+        "尿路结石"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.05.02.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "uro_dysuria",
+      "groupIds": [
+        "uro"
+      ],
+      "plainLabel": "小便点滴难出 / 排尿无力",
+      "tcmLabel": "癃闭",
+      "aliases": [
+        "小便点滴难出",
+        "排尿无力"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.05.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "uro_nocturia",
+      "groupIds": [
+        "uro"
+      ],
+      "plainLabel": "夜尿频繁 / 一晚起夜多次",
+      "tcmLabel": "尿频",
+      "aliases": [
+        "夜尿频繁",
+        "一晚起夜多次"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.05.04",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "uro_enuresis",
+      "groupIds": [
+        "uro"
+      ],
+      "plainLabel": "夜间尿床 / 小便不自主",
+      "tcmLabel": "遗尿",
+      "aliases": [
+        "夜间尿床",
+        "小便不自主"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.05.05",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "uro_male_deficiency",
+      "groupIds": [
+        "uro"
+      ],
+      "plainLabel": "男性功能减退 / 精神萎靡",
+      "tcmLabel": "阳痿",
+      "aliases": [
+        "男性功能减退",
+        "精神萎靡"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A04.05.06",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "derm_eczema",
+      "groupIds": [
+        "derm"
+      ],
+      "plainLabel": "湿疹皮疹 / 渗水出黄水",
+      "tcmLabel": "湿疮",
+      "aliases": [
+        "湿疹皮疹",
+        "渗水出黄水"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A08.01.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "derm_urticaria",
+      "groupIds": [
+        "derm"
+      ],
+      "plainLabel": "全身风团红疹 / 痒无定处",
+      "tcmLabel": "瘾疹",
+      "aliases": [
+        "全身风团红疹",
+        "痒无定处"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A08.01.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "derm_herpes_zoster",
+      "groupIds": [
+        "derm"
+      ],
+      "plainLabel": "带状疱疹 / 连片水疱刺痛",
+      "tcmLabel": "蛇串疮",
+      "aliases": [
+        "带状疱疹",
+        "连片水疱刺痛"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A08.01.04",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "derm_pruritus",
+      "groupIds": [
+        "derm"
+      ],
+      "plainLabel": "皮肤干燥瘙痒 / 夜晚加重",
+      "tcmLabel": "风瘙痒",
+      "aliases": [
+        "皮肤干燥瘙痒",
+        "夜晚加重"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A08.01.06",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "derm_acne",
+      "groupIds": [
+        "derm"
+      ],
+      "plainLabel": "青春痘面部痤疮 / 红肿脓疱",
+      "tcmLabel": "粉刺",
+      "aliases": [
+        "青春痘面部痤疮",
+        "红肿脓疱"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A08.01.08",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "derm_psoriasis",
+      "groupIds": [
+        "derm"
+      ],
+      "plainLabel": "银屑脱皮 / 红斑厚鳞屑",
+      "tcmLabel": "白疕",
+      "aliases": [
+        "银屑脱皮",
+        "红斑厚鳞屑"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A08.01.09",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "derm_furuncle",
+      "groupIds": [
+        "derm"
+      ],
+      "plainLabel": "局部疖肿硬包 / 红肿热痛",
+      "tcmLabel": "疮疡",
+      "aliases": [
+        "局部疖肿硬包",
+        "红肿热痛"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "外科疮疡",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "derm_alopecia",
+      "groupIds": [
+        "derm"
+      ],
+      "plainLabel": "脱发掉发 / 斑秃头皮油",
+      "tcmLabel": "油风",
+      "aliases": [
+        "脱发掉发",
+        "斑秃头皮油"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A08.02.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "derm_tinea_pedis",
+      "groupIds": [
+        "derm"
+      ],
+      "plainLabel": "脚气水疱 / 浸渍糜烂发臭",
+      "tcmLabel": "脚湿气",
+      "aliases": [
+        "脚气水疱",
+        "浸渍糜烂发臭"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A08.01.12",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gyn_early_period",
+      "groupIds": [
+        "gyn"
+      ],
+      "plainLabel": "月经提前 / 经期十几天一次",
+      "tcmLabel": "月经先期",
+      "aliases": [
+        "月经提前",
+        "经期十几天一次"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A09.01.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gyn_delayed_period",
+      "groupIds": [
+        "gyn"
+      ],
+      "plainLabel": "月经推迟 / 两个月不来一次",
+      "tcmLabel": "月经后期",
+      "aliases": [
+        "月经推迟",
+        "两个月不来一次"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A09.01.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gyn_irregular_cycle",
+      "groupIds": [
+        "gyn"
+      ],
+      "plainLabel": "经期紊乱 / 或前或后",
+      "tcmLabel": "月经先后无定期",
+      "aliases": [
+        "经期紊乱",
+        "或前或后"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A09.01.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gyn_dysmenorrhea",
+      "groupIds": [
+        "gyn"
+      ],
+      "plainLabel": "痛经难忍 / 伴血块下坠痛",
+      "tcmLabel": "痛经",
+      "aliases": [
+        "痛经难忍",
+        "伴血块下坠痛"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A09.01.05",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gyn_menorrhagia",
+      "groupIds": [
+        "gyn"
+      ],
+      "plainLabel": "经期出血过多 / 崩漏不止",
+      "tcmLabel": "崩漏",
+      "aliases": [
+        "经期出血过多",
+        "崩漏不止"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A09.01.04",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gyn_hypomenorrhea",
+      "groupIds": [
+        "gyn"
+      ],
+      "plainLabel": "经量极少 / 两天就干净",
+      "tcmLabel": "月经过少",
+      "aliases": [
+        "经量极少",
+        "两天就干净"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A09.01.06",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gyn_leukorrhea",
+      "groupIds": [
+        "gyn"
+      ],
+      "plainLabel": "白带过多 / 黄稠异味外阴痒",
+      "tcmLabel": "带下病",
+      "aliases": [
+        "白带过多",
+        "黄稠异味外阴痒"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A09.02.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gyn_hyperemesis",
+      "groupIds": [
+        "gyn"
+      ],
+      "plainLabel": "孕早期严重恶心孕吐",
+      "tcmLabel": "妊娠恶阻",
+      "aliases": [
+        "孕早期严重恶心孕吐"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A09.03.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gyn_lochia",
+      "groupIds": [
+        "gyn"
+      ],
+      "plainLabel": "产后恶露不净 / 小腹隐痛",
+      "tcmLabel": "产后恶露不绝",
+      "aliases": [
+        "产后恶露不净",
+        "小腹隐痛"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A09.04.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "gyn_menopause",
+      "groupIds": [
+        "gyn"
+      ],
+      "plainLabel": "更年期潮热盗汗 / 烦躁心慌",
+      "tcmLabel": "经断前后诸证",
+      "aliases": [
+        "更年期潮热盗汗",
+        "烦躁心慌"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A09.01.09",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ped_indigestion",
+      "groupIds": [
+        "ped"
+      ],
+      "plainLabel": "小儿积食口臭 / 肚子圆硬",
+      "tcmLabel": "积滞",
+      "aliases": [
+        "小儿积食口臭",
+        "肚子圆硬"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A10.02.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ped_anorexia",
+      "groupIds": [
+        "ped"
+      ],
+      "plainLabel": "小儿不爱吃饭 / 面黄肌瘦",
+      "tcmLabel": "厌食",
+      "aliases": [
+        "小儿不爱吃饭",
+        "面黄肌瘦"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A10.02.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ped_cough",
+      "groupIds": [
+        "ped"
+      ],
+      "plainLabel": "小儿感冒咳嗽 / 喉咙有痰",
+      "tcmLabel": "小儿咳嗽",
+      "aliases": [
+        "小儿感冒咳嗽",
+        "喉咙有痰"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A10.01.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ped_pneumonia",
+      "groupIds": [
+        "ped"
+      ],
+      "plainLabel": "小儿急发咳喘 / 鼻翼煽动",
+      "tcmLabel": "肺炎喘嗽",
+      "aliases": [
+        "小儿急发咳喘",
+        "鼻翼煽动"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A10.01.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ped_diarrhea",
+      "groupIds": [
+        "ped"
+      ],
+      "plainLabel": "小儿拉肚子 / 便如蛋花汤",
+      "tcmLabel": "小儿泄泻",
+      "aliases": [
+        "小儿拉肚子",
+        "便如蛋花汤"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A10.02.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ped_night_crying",
+      "groupIds": [
+        "ped"
+      ],
+      "plainLabel": "小儿半夜惊哭 / 夜啼不安",
+      "tcmLabel": "夜啼",
+      "aliases": [
+        "小儿半夜惊哭",
+        "夜啼不安"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A10.03.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ped_enuresis",
+      "groupIds": [
+        "ped"
+      ],
+      "plainLabel": "小儿夜间尿床 / 屡叫不醒",
+      "tcmLabel": "小儿遗尿",
+      "aliases": [
+        "小儿夜间尿床",
+        "屡叫不醒"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A10.04.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ped_thrush",
+      "groupIds": [
+        "ped"
+      ],
+      "plainLabel": "满嘴白屑溃疡 / 鹅口疮",
+      "tcmLabel": "鹅口疮",
+      "aliases": [
+        "满嘴白屑溃疡",
+        "鹅口疮"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A10.02.05",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ped_tic_disorder",
+      "groupIds": [
+        "ped"
+      ],
+      "plainLabel": "多动坐不住 / 频繁眨眼耸肩",
+      "tcmLabel": "抽动障碍",
+      "aliases": [
+        "多动坐不住",
+        "频繁眨眼耸肩"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A10.03.03",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ped_frequent_cold",
+      "groupIds": [
+        "ped"
+      ],
+      "plainLabel": "体虚反复感冒 / 虚汗多",
+      "tcmLabel": "体虚易感",
+      "aliases": [
+        "体虚反复感冒",
+        "虚汗多"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A10.01.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ton_fatigue",
+      "groupIds": [
+        "ton"
+      ],
+      "plainLabel": "极易疲劳乏力 / 少气懒言",
+      "tcmLabel": "虚劳",
+      "aliases": [
+        "极易疲劳乏力",
+        "少气懒言"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.05",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ton_cold_limbs",
+      "groupIds": [
+        "ton"
+      ],
+      "plainLabel": "怕冷手脚冰凉 / 阳虚体质",
+      "tcmLabel": "虚劳",
+      "aliases": [
+        "怕冷手脚冰凉",
+        "阳虚体质"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.05.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ton_night_sweat",
+      "groupIds": [
+        "ton"
+      ],
+      "plainLabel": "夜间出汗盗汗 / 五心烦热",
+      "tcmLabel": "汗证",
+      "aliases": [
+        "夜间出汗盗汗",
+        "五心烦热"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.04",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ton_spontaneous_sweat",
+      "groupIds": [
+        "ton"
+      ],
+      "plainLabel": "白天动不动大汗 / 自汗不止",
+      "tcmLabel": "汗证",
+      "aliases": [
+        "白天动不动大汗",
+        "自汗不止"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.04.01",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ton_diabetes_care",
+      "groupIds": [
+        "ton"
+      ],
+      "plainLabel": "慢性高血糖调理 / 口渴多尿",
+      "tcmLabel": "消渴",
+      "aliases": [
+        "慢性高血糖调理",
+        "口渴多尿"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.07",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ton_anemia",
+      "groupIds": [
+        "ton"
+      ],
+      "plainLabel": "面色萎黄苍白 / 贫血头晕",
+      "tcmLabel": "血虚",
+      "aliases": [
+        "面色萎黄苍白",
+        "贫血头晕"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.02",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ton_convalescence",
+      "groupIds": [
+        "ton"
+      ],
+      "plainLabel": "大病初愈调养 / 术后调摄",
+      "tcmLabel": "虚损",
+      "aliases": [
+        "大病初愈调养",
+        "术后调摄"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.05.05",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ton_obesity_dampness",
+      "groupIds": [
+        "ton"
+      ],
+      "plainLabel": "身体虚胖浮肿 / 痰湿沉重",
+      "tcmLabel": "肥胖",
+      "aliases": [
+        "身体虚胖浮肿",
+        "痰湿沉重"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.08",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "ton_thyroid_nodule",
+      "groupIds": [
+        "ton"
+      ],
+      "plainLabel": "颈前结节硬块 / 喉中肿块",
+      "tcmLabel": "瘿病",
+      "aliases": [
+        "颈前结节硬块",
+        "喉中肿块"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "A06.01.06",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "emer_chest_pain",
+      "groupIds": [
+        "emer"
+      ],
+      "plainLabel": "剧烈压榨性胸痛 / 背部放射",
+      "tcmLabel": "疑似急性心肌梗死 / 严重胸痹",
+      "aliases": [
+        "剧烈压榨性胸痛",
+        "背部放射"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "前门秒级硬阻断出方，亮起深红警示，提示立即呼叫 120",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "emer_stroke",
+      "groupIds": [
+        "emer"
+      ],
+      "plainLabel": "突发口角歪斜 / 单侧偏瘫失语",
+      "tcmLabel": "疑似急性脑卒中 (脑梗/脑溢血)",
+      "aliases": [
+        "突发口角歪斜",
+        "单侧偏瘫失语"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "立即提醒记录发病确切时间，阻断出方，提示溶栓送医",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "emer_acute_abdomen",
+      "groupIds": [
+        "emer"
+      ],
+      "plainLabel": "突发刀绞剧痛 / 腹硬如木板",
+      "tcmLabel": "疑似消化道穿孔 / 坏死性胰腺炎",
+      "aliases": [
+        "突发刀绞剧痛",
+        "腹硬如木板"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "严禁饮食，坚决阻断开方，提示紧急普外科急诊",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "emer_massive_bleeding",
+      "groupIds": [
+        "emer"
+      ],
+      "plainLabel": "大量呕血 / 柏油黑便 / 大咯血",
+      "tcmLabel": "疑似消化道大出血 / 呼吸道咯血",
+      "aliases": [
+        "大量呕血",
+        "柏油黑便",
+        "大咯血"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "保持侧卧防误吸，严禁口服任何中药，紧急送抢救室",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "emer_convulsion_coma",
+      "groupIds": [
+        "emer"
+      ],
+      "plainLabel": "突发高热抽搐 / 神昏不省人事",
+      "tcmLabel": "疑似乙型脑炎 / 中毒性脑病",
+      "aliases": [
+        "突发高热抽搐",
+        "神昏不省人事"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "保持呼吸道通畅解开领口，阻断出方，立即急救",
+        "verified": false
+      },
+      "enabled": true
+    },
+    {
+      "diseaseId": "emer_asphyxia",
+      "groupIds": [
+        "emer"
+      ],
+      "plainLabel": "喉咙剧烈水肿 / 呼吸窒息极度困难",
+      "tcmLabel": "疑似喉头水肿 / 严重过敏性休克",
+      "aliases": [
+        "喉咙剧烈水肿",
+        "呼吸窒息极度困难"
+      ],
+      "nationalReference": {
+        "standard": "GB/T 15657-2021",
+        "code": "立即拨打 120，防急性窒息死亡，阻断常规方剂",
+        "verified": false
+      },
+      "enabled": true
+    }
+  ]
+}

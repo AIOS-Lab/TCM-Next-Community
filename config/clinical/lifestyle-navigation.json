@@ -1,0 +1,610 @@
+{
+  "schema_version": "lifestyle_navigation.v1",
+  "revision": "2026-10-13",
+  "groups": [
+    {
+      "groupId": "life_sleep",
+      "label": "睡眠与情绪",
+      "subtitle": "失眠 · 多梦 · 焦虑 · 情绪低落",
+      "axis": "lifestyle",
+      "iconToken": "moon",
+      "order": 1,
+      "enabled": true
+    },
+    {
+      "groupId": "life_looks",
+      "label": "皮肤与头发",
+      "subtitle": "掉发 · 白发 · 长痘 · 皮肤干痒",
+      "axis": "lifestyle",
+      "iconToken": "sparkles",
+      "order": 2,
+      "enabled": true
+    },
+    {
+      "groupId": "life_digest",
+      "label": "胃肠与排便",
+      "subtitle": "反酸 · 胃胀 · 便秘 · 大便不成形",
+      "axis": "lifestyle",
+      "iconToken": "utensils",
+      "order": 3,
+      "enabled": true
+    },
+    {
+      "groupId": "life_shape",
+      "label": "疲劳与身体状态",
+      "subtitle": "容易累 · 手脚凉 · 浮肿 · 身体沉重",
+      "axis": "lifestyle",
+      "iconToken": "activity",
+      "order": 4,
+      "enabled": true
+    },
+    {
+      "groupId": "life_female",
+      "label": "经期与女性健康",
+      "subtitle": "痛经 · 经期不准 · 经量变化 · 更年期",
+      "axis": "lifestyle",
+      "iconToken": "venus",
+      "order": 5,
+      "enabled": true
+    },
+    {
+      "groupId": "life_coder",
+      "label": "久坐、盯屏与熬夜",
+      "subtitle": "颈肩僵硬 · 眼睛干涩 · 久坐 · 熬夜",
+      "axis": "lifestyle",
+      "iconToken": "terminal",
+      "order": 6,
+      "enabled": true
+    }
+  ],
+  "entries": [
+    {
+      "diseaseId": "ls_insomnia_diff",
+      "groupIds": [
+        "life_sleep"
+      ],
+      "plainLabel": "入睡困难 / 躺下清醒",
+      "tcmLabel": "不寐",
+      "aliases": [
+        "入睡困难",
+        "躺下清醒",
+        "失眠",
+        "睡不着"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ls_dream_wake",
+      "groupIds": [
+        "life_sleep"
+      ],
+      "plainLabel": "多梦易醒 / 醒后难眠",
+      "tcmLabel": "不寐",
+      "aliases": [
+        "多梦",
+        "易醒",
+        "醒后难眠"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ls_early_wake",
+      "groupIds": [
+        "life_sleep"
+      ],
+      "plainLabel": "早醒 / 醒后难再睡",
+      "tcmLabel": "不寐",
+      "aliases": [
+        "早醒",
+        "早醒心慌",
+        "醒后难睡"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ls_anxiety_restless",
+      "groupIds": [
+        "life_sleep"
+      ],
+      "plainLabel": "焦虑烦躁 / 容易发火",
+      "aliases": [
+        "焦虑",
+        "烦躁易怒",
+        "坐卧不宁"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ls_depressed_sigh",
+      "groupIds": [
+        "life_sleep"
+      ],
+      "plainLabel": "情绪低落 / 经常叹气",
+      "tcmLabel": "郁证",
+      "aliases": [
+        "情绪低落",
+        "胸闷叹气",
+        "频繁叹气"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ls_plum_pit_throat",
+      "groupIds": [
+        "life_sleep"
+      ],
+      "plainLabel": "咽喉异物感 / 嗓子像卡着东西",
+      "tcmLabel": "梅核气",
+      "aliases": [
+        "咽喉异物感",
+        "嗓子卡东西",
+        "梅核气"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ls_brain_fog_fatigue",
+      "groupIds": [
+        "life_sleep"
+      ],
+      "plainLabel": "脑雾健忘 / 注意力不集中",
+      "tcmLabel": "健忘",
+      "aliases": [
+        "晨起沉重",
+        "脑雾",
+        "健忘",
+        "注意力不集中"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ll_alopecia_seborrheic",
+      "groupIds": [
+        "life_looks"
+      ],
+      "plainLabel": "掉发增多 / 头皮出油",
+      "tcmLabel": "发脱",
+      "aliases": [
+        "掉发",
+        "脱发",
+        "头皮出油",
+        "发际线后移"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ll_alopecia_areata",
+      "groupIds": [
+        "life_looks"
+      ],
+      "plainLabel": "成片掉发 / 局部斑秃",
+      "tcmLabel": "油风",
+      "aliases": [
+        "斑秃",
+        "成片掉发",
+        "局部脱发"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ll_premature_gray",
+      "groupIds": [
+        "life_looks"
+      ],
+      "plainLabel": "早生白发 / 两鬓变白",
+      "aliases": [
+        "早生白发",
+        "少白头",
+        "两鬓斑白"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ll_acne_vulgaris",
+      "groupIds": [
+        "life_looks"
+      ],
+      "plainLabel": "反复长痘 / 粉刺红肿",
+      "tcmLabel": "粉刺",
+      "aliases": [
+        "面部痤疮",
+        "青春痘",
+        "粉刺红肿",
+        "痘痘"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ll_facial_grease_dull",
+      "groupIds": [
+        "life_looks"
+      ],
+      "plainLabel": "面部出油 / 肤色暗沉",
+      "aliases": [
+        "面泛油光",
+        "毛孔粗大",
+        "肤色暗黄",
+        "肤色暗沉"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ll_skin_sensitive_red",
+      "groupIds": [
+        "life_looks"
+      ],
+      "plainLabel": "皮肤干痒 / 换季泛红",
+      "aliases": [
+        "换季泛红",
+        "皮肤干痒",
+        "皮肤敏感"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ll_dark_circles_eye",
+      "groupIds": [
+        "life_looks"
+      ],
+      "plainLabel": "黑眼圈明显 / 眼周暗沉",
+      "aliases": [
+        "黑眼圈",
+        "眼周暗沉",
+        "目周色暗"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ld_acid_reflux_burn",
+      "groupIds": [
+        "life_digest"
+      ],
+      "plainLabel": "反酸烧心 / 胃酸反流",
+      "tcmLabel": "吐酸",
+      "aliases": [
+        "反酸",
+        "胃酸反流",
+        "烧心"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ld_postprandial_full",
+      "groupIds": [
+        "life_digest"
+      ],
+      "plainLabel": "饭后胃胀 / 胃部满闷",
+      "tcmLabel": "痞满",
+      "aliases": [
+        "餐后饱胀",
+        "饭后胃胀",
+        "胃部满闷"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ld_loose_sticky_stool",
+      "groupIds": [
+        "life_digest"
+      ],
+      "plainLabel": "大便不成形 / 排便黏滞",
+      "aliases": [
+        "大便黏滞",
+        "大便挂壁",
+        "便溏",
+        "大便不成形"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ld_habitual_constip",
+      "groupIds": [
+        "life_digest"
+      ],
+      "plainLabel": "经常便秘 / 排便费力",
+      "tcmLabel": "便秘",
+      "aliases": [
+        "习惯性便秘",
+        "大便干燥",
+        "排便费力"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ld_cold_belly_cramp",
+      "groupIds": [
+        "life_digest"
+      ],
+      "plainLabel": "腹部不适 / 遇冷腹泻",
+      "aliases": [
+        "冷热腹痛",
+        "腹部冷痛",
+        "腹部灼痛",
+        "遇冷腹泻"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "ld_bad_breath_stagn",
+      "groupIds": [
+        "life_digest"
+      ],
+      "plainLabel": "口气重 / 口干",
+      "aliases": [
+        "口气重",
+        "口臭",
+        "舌苔厚腻",
+        "口干"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lt_damp_puffiness",
+      "groupIds": [
+        "life_shape"
+      ],
+      "plainLabel": "身形偏胖 / 小肚腩",
+      "tcmLabel": "肥胖",
+      "aliases": [
+        "身形偏胖",
+        "肌肉松软",
+        "小肚腩",
+        "腹部丰满"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lt_facial_leg_edema",
+      "groupIds": [
+        "life_shape"
+      ],
+      "plainLabel": "晨起眼肿 / 面部或腿部浮肿",
+      "tcmLabel": "水肿",
+      "aliases": [
+        "晨起眼肿",
+        "面部浮肿",
+        "下肢浮肿",
+        "午后腿肿"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lt_heavy_limbs_sloth",
+      "groupIds": [
+        "life_shape"
+      ],
+      "plainLabel": "身体沉重 / 四肢乏力",
+      "aliases": [
+        "身体沉重",
+        "四肢困倦",
+        "乏力"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lt_cold_hands_feet",
+      "groupIds": [
+        "life_shape"
+      ],
+      "plainLabel": "怕冷 / 手脚冰凉",
+      "aliases": [
+        "畏寒怕冷",
+        "手脚冰凉",
+        "手冷",
+        "脚冷"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lt_spontaneous_sweat",
+      "groupIds": [
+        "life_shape"
+      ],
+      "plainLabel": "稍动就出汗 / 容易气短",
+      "tcmLabel": "汗证",
+      "aliases": [
+        "动则出汗",
+        "白天多汗",
+        "气短",
+        "乏力"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lt_night_sweat_dry",
+      "groupIds": [
+        "life_shape"
+      ],
+      "plainLabel": "夜间出汗 / 睡醒汗湿",
+      "tcmLabel": "汗证",
+      "aliases": [
+        "夜间出汗",
+        "睡醒汗湿",
+        "盗汗",
+        "潮热"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lt_metabolic_fatigue",
+      "groupIds": [
+        "life_shape"
+      ],
+      "plainLabel": "容易疲倦 / 饭后犯困",
+      "aliases": [
+        "容易疲倦",
+        "饭后犯困",
+        "餐后嗜睡"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lf_dysmenorrhea_cramp",
+      "groupIds": [
+        "life_female"
+      ],
+      "plainLabel": "经期腹痛 / 痛经",
+      "tcmLabel": "痛经",
+      "aliases": [
+        "经行腹痛",
+        "痛经",
+        "下坠痛",
+        "经血夹血块"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lf_irregular_cycle",
+      "groupIds": [
+        "life_female"
+      ],
+      "plainLabel": "经期不准 / 周期无规律",
+      "tcmLabel": "月经先后无定期",
+      "aliases": [
+        "月经提前",
+        "月经推迟",
+        "经期不准",
+        "周期紊乱"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lf_scanty_flow",
+      "groupIds": [
+        "life_female"
+      ],
+      "plainLabel": "经量变化 / 过少或过多",
+      "aliases": [
+        "经量过少",
+        "经量过多",
+        "点滴即净",
+        "经量明显变化"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lf_pms_breast_distent",
+      "groupIds": [
+        "life_female"
+      ],
+      "plainLabel": "经前乳房胀痛 / 经前不适",
+      "aliases": [
+        "经前乳胀",
+        "经前易怒",
+        "经前头痛"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lf_postpartum_deficiency",
+      "groupIds": [
+        "life_female"
+      ],
+      "plainLabel": "产后乏力 / 身体不适",
+      "aliases": [
+        "产后乏力",
+        "产后怕风",
+        "产后身痛",
+        "产后出汗"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lf_climacteric_flush",
+      "groupIds": [
+        "life_female"
+      ],
+      "plainLabel": "更年期困扰 / 发热出汗",
+      "tcmLabel": "经断前后诸证",
+      "aliases": [
+        "更年期潮热",
+        "更年期盗汗",
+        "更年期失眠",
+        "更年期心慌"
+      ],
+      "enabled": true
+    },
+    {
+      "diseaseId": "lc_cpu_overload",
+      "groupIds": [
+        "life_coder"
+      ],
+      "plainLabel": "熬夜后睡不着 / 大脑停不下来",
+      "tcmLabel": "不寐",
+      "aliases": [
+        "熬夜难眠",
+        "大脑停不下来",
+        "口腔溃疡",
+        "嗓子干痛",
+        "手心发热"
+      ],
+      "enabled": true,
+      "geekLabel": "CPU 过载与过热"
+    },
+    {
+      "diseaseId": "lc_gpu_overload_eye",
+      "groupIds": [
+        "life_coder"
+      ],
+      "plainLabel": "久盯屏眼睛干涩 / 视疲劳",
+      "aliases": [
+        "干眼",
+        "视疲劳",
+        "眼红血丝",
+        "迎风流泪",
+        "视物模糊"
+      ],
+      "enabled": true,
+      "geekLabel": "显存过载与画面模糊"
+    },
+    {
+      "diseaseId": "lc_io_block_sedentary",
+      "groupIds": [
+        "life_coder"
+      ],
+      "plainLabel": "久坐腹胀 / 排便不畅",
+      "aliases": [
+        "久坐腹胀",
+        "午饭后犯困",
+        "大便黏滞",
+        "大便秘结"
+      ],
+      "enabled": true,
+      "geekLabel": "I/O 阻塞与进程卡死"
+    },
+    {
+      "diseaseId": "lc_motherboard_damp",
+      "groupIds": [
+        "life_coder"
+      ],
+      "plainLabel": "冷饮或空调后 / 胃部不适",
+      "aliases": [
+        "冰美式",
+        "功能饮料",
+        "空调直吹",
+        "胃部发冷",
+        "腹泻",
+        "心慌心悸"
+      ],
+      "enabled": true,
+      "geekLabel": "主板受潮与冷热冲突"
+    },
+    {
+      "diseaseId": "lc_bus_fatigue_neck",
+      "groupIds": [
+        "life_coder"
+      ],
+      "plainLabel": "伏案颈肩僵硬 / 肩背不适",
+      "tcmLabel": "项痹",
+      "aliases": [
+        "电脑脖",
+        "颈肩僵硬",
+        "转头弹响",
+        "肩背发凉",
+        "手指发麻"
+      ],
+      "enabled": true,
+      "geekLabel": "总线硬化与机械疲劳"
+    }
+  ]
+}

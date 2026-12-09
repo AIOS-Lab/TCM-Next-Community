@@ -90,6 +90,9 @@ class ProfileCommandService:
                 # owner 只绑定原请求摘要。尚无 prepared 时业务必未写、也未返回成功，
                 # 可重建时间；一旦 prepared 存在，必须复用其完整计划与时间，不能重造。
                 record = self._prepare(action, payload, profile_id, request_hash)
+                if action == "create_profile":
+                    from app.core.quota_gate import ProfileQuotaGate
+                    ProfileQuotaGate().check_can_create(self.store)
                 record = self._seal(record)
                 self._validate_record(record, cid, profile_id)
                 self._acquire_target(record, allow_missing_current=True)
