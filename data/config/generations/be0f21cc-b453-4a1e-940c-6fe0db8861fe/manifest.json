@@ -1,0 +1,15 @@
+{
+  "schema_version": "sample_config_manifest.v1",
+  "revision": "be0f21cc-b453-4a1e-940c-6fe0db8861fe",
+  "version": 1,
+  "previous_revision": null,
+  "created_at": 1796800393294,
+  "public_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+  "local_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+  "prompt_pair_id": null,
+  "command_id": "bootstrap_initial",
+  "request_hash": null,
+  "response_template": {
+    "result": "bootstrapped"
+  }
+}

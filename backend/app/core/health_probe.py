@@ -179,7 +179,7 @@ def current_data_revision() -> int:
 def knowledge_asset_paths() -> tuple[Path, ...]:
     """知识资产路径（供诊断与测试核对，不做存在性断言）。"""
     return (
-        PROJECT_ROOT / "03_资料区" / "古籍图谱" / "knowledge_fts.db",
-        PROJECT_ROOT / "03_资料区" / "处方库" / "prescription_formulas_normalized.jsonl",
-        PROJECT_ROOT / "03_资料区" / "中成药库" / "cpm_products_normalized.jsonl",
+        PROJECT_ROOT / "data" / "demo_kb" / "contraindications_basic.json",
+        PROJECT_ROOT / "data" / "demo_kb" / "classics_shanghan_jingui.jsonl",
+        PROJECT_ROOT / "data" / "demo_kb" / "README.md",
     )

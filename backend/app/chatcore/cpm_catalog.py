@@ -1,7 +1,7 @@
 """app.chatcore.cpm_catalog
 
 权威中成药产品库只读适配器（CPMCatalogAdapter）：
-- 只读加载 03_资料区/中成药库/cpm_products_normalized.jsonl（全量 7,505 首标准中成药）；
+- 只读加载 data/demo_kb/cpm_products_normalized.jsonl（可选，缺失时为空目录）；
 - 提供多维智能检索：按品名精准/模糊匹配、按病机主治关键词匹配、按方剂药味重叠度加权召回；
 - 提供权威核验方法 verify_product 与 verify_dosage_form_options，将实测候选标记为 kb_verified，
   并自动根据国家标准处方成分校准 overlap_with_current 重叠药味；
@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from app.chatcore.schemas import EvidenceItemV1
 from app.core.config_manager import PROJECT_ROOT
 
-DEFAULT_CPM_PATH = PROJECT_ROOT / "03_资料区" / "中成药库" / "cpm_products_normalized.jsonl"
+DEFAULT_CPM_PATH = PROJECT_ROOT / "data" / "demo_kb" / "cpm_products_normalized.jsonl"
 
 # 马兜铃酸类药材：国家已淘汰或严格限用（肾毒性、致癌），任何辨证结论下都不作为
 # 伴生推荐候选。这是**硬排除**，不是风险提示——推荐一个含马兜铃的产品本身就是事故。

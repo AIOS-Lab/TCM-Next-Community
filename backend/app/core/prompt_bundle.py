@@ -3,7 +3,7 @@
 Prompt 模板包（bundle）加载与不可变快照。
 
 职责边界：
-- 模板路径的唯一来源是 `config/prompts/bundle.json`，代码不再拼接固定路径。
+- 优先加载 data/prompt_packs 下的声明式 manifest.json，兼容显式指定的旧 bundle.json。
 - 加载期即完成：路径越界拒绝、文件存在校验、UTF-8 非空校验、版本标识校验、
   sha256 计算。任何一项不成立即失败，不静默回退旧模板。
 - 快照不可变：一次工作流命令接受后，整条推理—审验—一次修正复用同一快照。
@@ -356,6 +356,135 @@ def _content_fingerprint(base: Path, files: Mapping[str, Any], raw_bundle: bytes
     return h.hexdigest()
 
 
+def _pack_setting(config: Any, name: str, default: Any = None) -> Any:
+    settings = getattr(config or config_manager.config, "prompts", None)
+    if isinstance(settings, Mapping):
+        return settings.get(name, default)
+    return getattr(settings, name, default)
+
+
+class PromptPackLoader:
+    """Load declarative text packs into the existing workflow snapshot contract."""
+
+    def __init__(self, packs_dir: Optional[Path] = None, active_pack: Optional[str] = None,
+                 *, config: Any = None):
+        root = Path(packs_dir if packs_dir is not None else
+                    _pack_setting(config, "packs_dir") or PROJECT_ROOT / "data/prompt_packs")
+        self.packs_dir = root if root.is_absolute() else PROJECT_ROOT / root
+        self.active_pack = active_pack if active_pack is not None else (
+            _pack_setting(config, "active_pack") or "community-standard")
+
+    def load(self) -> PromptBundleSnapshot:
+        from types import MappingProxyType
+        if not isinstance(self.active_pack, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", self.active_pack):
+            raise PromptBundleError("active_pack 必须是单个合法包名", field="prompts.active_pack")
+        base = _resolve_within(self.packs_dir, self.active_pack)
+
+        def read_text(rel: str) -> Tuple[bytes, str]:
+            if not isinstance(rel, str) or not rel.strip():
+                raise PromptBundleError("模板路径必须是非空字符串", field="routes")
+            path = _resolve_within(base, rel)
+            if path.suffix.lower() not in {".md", ".txt", ".json"}:
+                raise PromptBundleError("仅允许声明式 .md/.txt/.json 文本，禁止脚本", path=rel)
+            try:
+                raw = path.read_bytes()
+                text = raw.decode("utf-8")
+            except (OSError, UnicodeError) as exc:
+                raise PromptBundleError(f"文件不存在、不可读或不是 UTF-8: {rel} ({exc})", path=rel) from exc
+            if not text.strip():
+                raise PromptBundleError(f"文件内容为空: {rel}", path=rel)
+            return raw, text
+
+        raw, text = read_text("manifest.json")
+        try:
+            manifest = json.loads(text)
+        except ValueError as exc:
+            raise PromptBundleError(f"manifest JSON 非法: {exc}", field="manifest") from exc
+        if not isinstance(manifest, dict):
+            raise PromptBundleError("manifest 必须是对象", field="manifest")
+        for key in ("pack_id", "version", "schema_version"):
+            if not isinstance(manifest.get(key), str) or not manifest[key].strip():
+                raise PromptBundleError(f"manifest 缺少非空字符串 {key}", field=key)
+        if manifest["pack_id"] != self.active_pack:
+            raise PromptBundleError("pack_id 与目录包名不一致", field="pack_id")
+        if manifest["schema_version"] != "1":
+            raise PromptBundleError("仅支持 schema_version=1", field="schema_version")
+        declared = manifest.get("routes")
+        if not isinstance(declared, dict) or not declared:
+            raise PromptBundleError("routes 必须是非空对象", field="routes")
+        policy = manifest.get("review_policy", {
+            "max_corrections": 1,
+            "critical_unchecked_kinds": list(REQUIRED_CRITICAL_UNCHECKED_KINDS),
+        })
+        if not isinstance(policy, dict) or type(policy.get("max_corrections")) is not int:
+            raise PromptBundleError("review_policy 必须是对象且 max_corrections 为整数", field="review_policy")
+        _validate_review_policy(policy)
+        templates: Dict[str, TemplateRef] = {}
+        contents = {"manifest.json": raw}
+
+        def add(key: str, rel: str) -> None:
+            data, body = read_text(rel)
+            contents[rel] = data
+            templates[key] = TemplateRef(key, rel, manifest["version"], _sha256_bytes(data), body)
+
+        def alias(key: str, source: str) -> None:
+            ref = templates[source]
+            templates[key] = TemplateRef(key, ref.rel_path, ref.version, ref.sha256, ref.text)
+
+        add("substrate", manifest.get("common_base", "common_base.md"))
+        alias("common_base", "substrate")
+        groups = {
+            "intake": ("ui_agent", "ui_agent_role", {
+                "intake_questions": "ui_followup.v2", "intake_supplement": "intake_supplement.v2",
+                "ui_assembly": "ui_assembly.v2", "feedback_intake": "feedback_ui.v1",
+                "follow_up_surface": "follow_up_surface.v1"}),
+            "reasoning": ("reasoning_agent", "reasoning_role", {
+                "reasoning": "reasoning", "retry_reasoning": "reasoning", "adjustment": "reasoning",
+                "challenge_reasoning": "challenge_reply.v2", "consult": "consult.v2",
+                "cpm_companion": "cpm_companion.v1", "free_dialogue": "free_dialogue_reply.v1"}),
+            "review": ("review_agent", "review_role", {"review": "review.v2"}),
+        }
+        for name, spec in declared.items():
+            if not isinstance(spec, dict):
+                raise PromptBundleError(f"routes.{name} 必须含 role/action 文本路径", field="routes")
+            add(f"pack_{name}_role", spec.get("role"))
+            add(f"pack_{name}_action", spec.get("action"))
+        for name in groups:
+            if name not in declared:
+                raise PromptBundleError(f"缺少 routes.{name}", field="routes")
+        for scenario in ("first_visit", "follow_up", "free_chat"):
+            alias(f"scenario_{scenario}", "substrate")
+        alias("contract_json_output", "substrate")
+        routes = {}
+        for name, (role, role_key, actions) in groups.items():
+            alias(role_key, f"pack_{name}_role")
+            for action, schema in actions.items():
+                alias(f"action_{action}", f"pack_{name}_action")
+                for scenario in ("first_visit", "follow_up", "free_chat"):
+                    schema_id = (f"reasoning.{scenario if scenario != 'free_chat' else 'first_visit'}.v1"
+                                 if schema == "reasoning" else schema)
+                    for route_role in (role, name):
+                        for route_action in dict.fromkeys((action, name)):
+                            key = (route_role, scenario, route_action)
+                            if key not in routes:
+                                routes[key] = RouteSpec(*key, schema_id, (
+                                    "substrate", role_key, f"scenario_{scenario}", f"action_{action}"))
+        policy_text = json.dumps(policy, ensure_ascii=False, sort_keys=True)
+        templates["review_policy"] = TemplateRef("review_policy", "manifest.json", manifest["version"],
+                                                 _sha256_bytes(raw), policy_text)
+        fingerprint = hashlib.sha256()
+        for path, data in sorted(contents.items()):
+            fingerprint.update(path.encode("utf-8") + b"\0")
+            fingerprint.update(len(data).to_bytes(8, "big"))
+            fingerprint.update(data)
+        frozen_policy = dict(policy)
+        frozen_policy["critical_unchecked_kinds"] = tuple(policy["critical_unchecked_kinds"])
+        return PromptBundleSnapshot(
+            manifest["pack_id"], manifest["version"], str(base / "manifest.json"), fingerprint.hexdigest(),
+            MappingProxyType(templates), MappingProxyType(routes), MappingProxyType({}),
+            MappingProxyType(frozen_policy), MappingProxyType({}))
+
+
 def load_bundle(
     *,
     prompts_dir: Optional[Path] = None,
@@ -369,6 +498,14 @@ def load_bundle(
     base = Path(prompts_dir) if prompts_dir is not None else PROMPTS_ROOT
     if prompts_dir is None and config is None and bundle_rel is None and _ACTIVE_PAIR is not None:
         return _ACTIVE_PAIR.bundle
+    if prompts_dir is not None and bundle_rel is None and not (base / BUNDLE_REL).is_file():
+        if (base / "manifest.json").is_file():
+            return PromptPackLoader(base.parent, base.name, config=config).load()
+    if prompts_dir is None and bundle_rel is None:
+        default_manifest = PROJECT_ROOT / "data/prompt_packs/community-standard/manifest.json"
+        if (_pack_setting(config, "packs_dir") or _pack_setting(config, "active_pack")
+                or default_manifest.is_file()):
+            return PromptPackLoader(config=config).load()
     rel = bundle_rel or _default_bundle_rel(config)
     bundle_path = _resolve_within(base, rel)
     if not bundle_path.exists():

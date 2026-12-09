@@ -17,7 +17,7 @@ from app.chatcore.catalog import FormulaCatalogAdapter, formula_catalog_adapter
 from app.chatcore.schemas import EvidenceItemV1, FreeDialogueEvidenceBundleV1
 from app.core.config_manager import PROJECT_ROOT
 
-DEFAULT_FTS_DB_PATH = PROJECT_ROOT / "03_资料区" / "古籍图谱" / "knowledge_fts.db"
+DEFAULT_FTS_DB_PATH = PROJECT_ROOT / "data" / "demo_kb" / "knowledge_fts.db"
 
 # 中文停用虚词与常见疑问词（仅用于辅助提取检索关键词，不做任何医学意图分类）
 _STOP_WORDS = (
@@ -259,6 +259,14 @@ class LocalClassicFtsAdapter:
         """
         if not query or not query.strip() or allowed_sources == []:
             return "no_match", [], [], None
+
+        if not self.db_path.is_file():
+            from app.storage.knowledge_engine import knowledge_engine
+            bundle = knowledge_engine.search_evidence(query, kinds=["classic"], limit=limit)
+            sources = bundle.sources
+            if allowed_sources is not None:
+                sources = [item for item in sources if any(source in item.locator or source == item.title for source in allowed_sources)]
+            return ("ok" if sources else "no_match"), sources, [], None
 
         expressions = build_fts_match_expressions(query)
         terms = extract_cjk_terms(query)

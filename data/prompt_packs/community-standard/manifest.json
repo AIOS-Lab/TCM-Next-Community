@@ -1,0 +1,18 @@
+{
+  "pack_id": "community-standard",
+  "name": "TCM-Next Community Standard Pack",
+  "version": "0.1.0",
+  "schema_version": "1",
+  "edition": "community",
+  "description": "原创社区三席辅助学习与研析骨架，非医疗诊断，所有候选须人工最终签收。",
+  "common_base": "common_base.md",
+  "routes": {
+    "intake": {"role": "roles/collector.md", "action": "actions/intake_questions.md"},
+    "reasoning": {"role": "roles/reasoning.md", "action": "actions/reasoning.md"},
+    "review": {"role": "roles/reviewer.md", "action": "actions/review.md"}
+  },
+  "review_policy": {
+    "max_corrections": 1,
+    "critical_unchecked_kinds": ["dose_unit", "compatibility", "toxicity", "missing_condition"]
+  }
+}

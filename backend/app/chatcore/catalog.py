@@ -15,8 +15,8 @@ from typing import Any, Dict, List, Optional, Sequence, Set
 from app.chatcore.schemas import EvidenceItemV1
 from app.core.config_manager import PROJECT_ROOT
 
-DEFAULT_JSONL_PATH = PROJECT_ROOT / "03_资料区" / "处方库" / "prescription_formulas_normalized.jsonl"
-DEFAULT_ALIAS_PATH = PROJECT_ROOT / "03_资料区" / "处方库" / "prescription_aliases.json"
+DEFAULT_JSONL_PATH = PROJECT_ROOT / "data" / "demo_kb" / "classics_shanghan_jingui.jsonl"
+DEFAULT_ALIAS_PATH = PROJECT_ROOT / "data" / "demo_kb" / "prescription_aliases.json"
 
 _CLASSICAL_FORMULA_SOURCES = (
     "伤寒论", "金匮要略", "温病条辨", "千金方", "千金要方", "千金翼方",
@@ -90,8 +90,12 @@ class FormulaCatalogAdapter:
                 if not fname:
                     continue
 
-                stable_id = str(record.get("stable_id") or f"{fname}_{len(self._by_stable_id)}").strip()
+                stable_id = str(record.get("stable_id") or record.get("id") or f"{fname}_{len(self._by_stable_id)}").strip()
                 record["stable_id"] = stable_id
+                if record.get("original_text"):
+                    record.setdefault("source_name", record.get("source", ""))
+                    record.setdefault("indication_text", record["original_text"])
+                    record.setdefault("is_classic", True)
                 self._by_stable_id[stable_id] = record
 
                 if fname not in self._by_name:
@@ -210,8 +214,6 @@ class FormulaCatalogAdapter:
         return results
 
     def search_with_indications(self, query: str, terms: Sequence[str], limit: int = 5) -> List[EvidenceItemV1]:
-        if not self.jsonl_path.is_file():
-            raise FileNotFoundError('方剂库暂不可用')
         return self.search_formula(query, limit=limit, indication_terms=terms)
 
     def get_formula_by_ref(self, target_id: str, label: Optional[str] = None) -> Optional[EvidenceItemV1]:

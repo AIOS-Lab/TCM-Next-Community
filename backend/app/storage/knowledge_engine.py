@@ -1,39 +1,20 @@
-"""storage.knowledge_engine
+"""Local public-domain and user-supplied knowledge, indexed with SQLite FTS5."""
 
-L1 中医客观知识检索引擎实现（A.1 纠偏版）：
-- 十八反 / 十九畏为确定性安全规则，本地同步判定，不依赖语义检索。
-- 经典条文检索改走 OpenViking 语义检索，并对命中 URI 精确回读校验。
-- 严格遵循 ADR-005 第七节：检索失败与未命中必须区分，绝不伪造引用。
-"""
-
+import json
+import re
+import sqlite3
+import threading
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app.storage.interfaces import IKnowledgeEngine, RetrievalResult
-from app.storage.local_document_store import StorageError, ResourceNotFound, local_document_client
-from app.storage.local_document_store import local_uri
 
-# 十八反经典规则对照表（双方不能同用）
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 EIGHTEEN_INCOMPATIBILITIES = [
-    {
-        "group": "乌头类",
-        "herbs": ["川乌", "草乌", "附子", "乌头"],
-        "incompatible_with": ["半夏", "瓜蒌", "贝母", "浙贝母", "川贝母", "白蔹", "白及"],
-    },
-    {
-        "group": "甘草类",
-        "herbs": ["甘草", "炙甘草"],
-        "incompatible_with": ["大戟", "京大戟", "芫花", "甘遂", "海藻"],
-    },
-    {
-        "group": "藜芦类",
-        "herbs": ["藜芦"],
-        "incompatible_with": [
-            "人参", "党参", "西洋参", "红参", "沙参", "丹参", "玄参", "细辛", "芍药", "白芍", "赤芍",
-        ],
-    },
+    {"group": "乌头类", "herbs": ["川乌", "草乌", "附子", "乌头"], "incompatible_with": ["半夏", "瓜蒌", "贝母", "浙贝母", "川贝母", "白蔹", "白及"]},
+    {"group": "甘草类", "herbs": ["甘草", "炙甘草"], "incompatible_with": ["大戟", "京大戟", "芫花", "甘遂", "海藻"]},
+    {"group": "藜芦类", "herbs": ["藜芦"], "incompatible_with": ["人参", "党参", "西洋参", "红参", "沙参", "丹参", "玄参", "细辛", "芍药", "白芍", "赤芍"]},
 ]
-
-# 十九畏经典规则对照表
 NINETEEN_MUTUAL_ANTAGONISMS = [
     ("硫黄", "朴硝"), ("水银", "砒霜"), ("狼毒", "密陀僧"),
     ("巴豆", "牵牛子"), ("丁香", "郁金"), ("川乌", "犀角"),
@@ -42,121 +23,112 @@ NINETEEN_MUTUAL_ANTAGONISMS = [
 ]
 
 
-class KnowledgeEngine(IKnowledgeEngine):
-    """知识引擎实现（确定性安全规则 + OpenViking 语义检索）"""
+def _tokens(text: str) -> List[str]:
+    tokens = []
+    for chunk in re.findall(r"[\u3400-\u9fff]+|[a-zA-Z0-9_]+", text.lower()):
+        tokens.append(chunk)
+        if any('\u3400' <= ch <= '\u9fff' for ch in chunk):
+            tokens.extend(chunk[i:i + 2] for i in range(len(chunk) - 1))
+    return list(dict.fromkeys(tokens))
 
-    def __init__(self, client=None, uri=None):
-        self.client = client or local_document_client
-        self.uri = uri or local_uri
 
-    # ---------------- 确定性安全规则（本地同步，绝不降级为检索） ----------------
+class LocalKnowledgeEngine(IKnowledgeEngine):
+    """Read JSONL packages into an in-memory, thread-safe FTS5 index."""
 
-    def check_contraindications(self, herbs: List[str]) -> List[Dict[str, Any]]:
-        """查找真实药味命中的常规十八反、十九畏警示，不作审核裁决。"""
-        violations: List[Dict[str, Any]] = []
-        normalized = {h.strip() for h in herbs if h and h.strip()}
-
-        for rule in EIGHTEEN_INCOMPATIBILITIES:
-            group_hit = [h for h in rule["herbs"] if h in normalized]
-            incompat_hit = [h for h in rule["incompatible_with"] if h in normalized]
-            if group_hit and incompat_hit:
-                violations.append({
-                    "rule_type": "十八反",
-                    "group": rule["group"],
-                    "conflict": f"{group_hit} 与 {incompat_hit} 同用违反十八反",
-                    "herbs": group_hit + incompat_hit,
-                    "level": "warning",
-                })
-
-        for h1, h2 in NINETEEN_MUTUAL_ANTAGONISMS:
-            if h1 in normalized and h2 in normalized:
-                violations.append({
-                    "rule_type": "十九畏",
-                    "conflict": f"{h1} 与 {h2} 同用相畏相害",
-                    "herbs": [h1, h2],
-                    "level": "warning",
-                })
-
-        return violations
-
-    def check_herb_list(self, herbs: List[str]) -> List[Dict[str, Any]]:
-        """对外统一入口别名：供工作台后门审核使用真实药味列表。"""
-        return self.check_contraindications(herbs)
-
-    # ---------------- 语义检索（OpenViking） ----------------
+    def __init__(self, demo_kb_dir=None, custom_kb_dir=None):
+        self.demo_kb_dir = Path(demo_kb_dir) if demo_kb_dir is not None else PROJECT_ROOT / 'data' / 'demo_kb'
+        self.custom_kb_dir = Path(custom_kb_dir) if custom_kb_dir is not None else PROJECT_ROOT / 'data' / 'custom_kb'
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(':memory:', check_same_thread=False)
+        self._db.execute('CREATE VIRTUAL TABLE classics USING fts5(tokens, payload UNINDEXED)')
+        self.load_errors: List[str] = []
+        for directory in (self.demo_kb_dir, self.custom_kb_dir):
+            for path in sorted(directory.glob('*.jsonl')):
+                try:
+                    lines = path.read_text(encoding='utf-8-sig').splitlines()
+                except (OSError, UnicodeError) as exc:
+                    self.load_errors.append(f'{path}: {exc}')
+                    continue
+                for number, line in enumerate(lines, 1):
+                    if not line.strip():
+                        continue
+                    try:
+                        record = json.loads(line)
+                        required = ('id', 'source', 'chapter', 'formula_name', 'original_text')
+                        if not isinstance(record, dict) or not all(isinstance(record.get(k), str) and record[k].strip() for k in required):
+                            raise ValueError('nonempty string fields required: ' + ', '.join(required))
+                        keywords = record.get('keywords', [])
+                        if not isinstance(keywords, list) or not all(isinstance(k, str) for k in keywords):
+                            raise ValueError('keywords must be a list of strings')
+                        record['content'] = record['original_text']
+                        record['uri'] = path.resolve().as_uri() + f'#line={number}'
+                        text = ' '.join(record[k] for k in required) + ' ' + ' '.join(keywords)
+                        self._db.execute('INSERT INTO classics(tokens, payload) VALUES (?, ?)', (' '.join(_tokens(text)), json.dumps(record, ensure_ascii=False)))
+                    except (ValueError, TypeError) as exc:
+                        self.load_errors.append(f'{path}:{number}: {exc}')
+        self._db.commit()
+        self._eighteen = EIGHTEEN_INCOMPATIBILITIES
+        self._nineteen = NINETEEN_MUTUAL_ANTAGONISMS
+        rules_path = self.demo_kb_dir / 'contraindications_basic.json'
+        if rules_path.is_file():
+            try:
+                rules = json.loads(rules_path.read_text(encoding='utf-8-sig'))
+                eighteen, nineteen = rules['eighteen_incompatibilities'], rules['nineteen_mutual_antagonisms']
+                if not isinstance(eighteen, list) or not isinstance(nineteen, list) or not eighteen or not nineteen:
+                    raise ValueError('rule lists must be nonempty')
+                for rule in eighteen:
+                    if not isinstance(rule, dict) or not isinstance(rule.get('group'), str):
+                        raise ValueError('invalid rule group')
+                    for key in ('herbs', 'incompatible_with'):
+                        if not isinstance(rule.get(key), list) or not rule[key] or not all(isinstance(h, str) and h.strip() for h in rule[key]):
+                            raise ValueError('invalid herb group')
+                if not all(isinstance(pair, list) and len(pair) == 2 and all(isinstance(h, str) and h.strip() for h in pair) for pair in nineteen):
+                    raise ValueError('invalid herb pair')
+                self._eighteen, self._nineteen = eighteen, nineteen
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                self.load_errors.append(f'{rules_path}: {exc}; using built-in rules')
 
     def search_classics(self, query: str, limit: int = 5) -> RetrievalResult:
-        """检索经方与古籍条文。
+        tokens = _tokens(query or '')
+        if not tokens or limit <= 0:
+            return RetrievalResult(status='no_match')
+        # Full terms and overlapping bigrams support both formula names and symptoms.
+        match = ' OR '.join('"' + token + '"' for token in tokens[:128])
+        with self._lock:
+            rows = self._db.execute('SELECT payload FROM classics WHERE classics MATCH ? ORDER BY bm25(classics), rowid', (match,)).fetchall()
+        items = [json.loads(row[0]) for row in rows]
+        # Prefer exact formula mentions over incidental shared Chinese bigrams.
+        items.sort(key=lambda item: item['formula_name'] in query, reverse=True)
+        return RetrievalResult(status='ok' if items else 'no_match', items=items[:limit])
 
-        返回 RetrievalResult：区分 failure（检索不可用）与 no_match（检索成功但未命中）。
-        命中的每条引用都必须经精确 read 验证存在，验证失败即撤销该引用。
-        """
-        if not query or not query.strip():
-            return RetrievalResult(status="no_match", items=[], error=None)
+    def check_contraindications(self, herbs: List[str]) -> List[Dict[str, Any]]:
+        normalized = {h.strip() for h in herbs if isinstance(h, str) and h.strip()}
+        violations = []
+        for rule in self._eighteen:
+            left = [h for h in rule['herbs'] if h in normalized]
+            right = [h for h in rule['incompatible_with'] if h in normalized]
+            if left and right:
+                violations.append({'rule_type': '十八反', 'group': rule['group'], 'herbs': left + right, 'conflict': '、'.join(left) + '与' + '、'.join(right) + '同用违反十八反', 'level': 'warning'})
+        for left, right in self._nineteen:
+            if left in normalized and right in normalized:
+                violations.append({'rule_type': '十九畏', 'herbs': [left, right], 'conflict': f'{left}与{right}同用相畏相害', 'level': 'warning'})
+        return violations
 
-        try:
-            hits = self.client.search(query.strip(), target_uri=self.uri.knowledge_root(), limit=limit)
-        except StorageError as e:
-            return RetrievalResult(status="failure", items=[], error=str(e))
+    check_herb_list = check_contraindications
 
-        if not hits:
-            return RetrievalResult(status="no_match", items=[], error=None)
-
-        verified: List[Dict[str, Any]] = []
-        citable_hits = 0
-        for hit in hits:
-            uri = hit.get("uri")
-            if not uri or not self.uri.is_citable_knowledge_uri(uri):
-                continue
-            citable_hits += 1
-            try:
-                raw = self.client.read_content(uri)
-            except (ResourceNotFound, StorageError):
-                # 引用不存在则撤销，不得伪造引用（ADR-005 第七节.5）
-                continue
-            if not raw.strip() or raw.lstrip().startswith("---\ndirectory:"):
-                continue
-            verified.append({
-                "uri": uri,
-                "score": hit.get("score"),
-                "abstract": hit.get("abstract", ""),
-                "content": raw,
-            })
-
-        if not verified:
-            if citable_hits:
-                return RetrievalResult(status="failure", items=[], error="典籍命中但正文校验全部失败")
-            return RetrievalResult(status="no_match", items=[], error=None)
-        return RetrievalResult(status="ok", items=verified, error=None)
-
-    # ---------------- 自由对话洋葱心证据检索（大纲 §8.2） ----------------
-
-    def search_evidence(
-        self,
-        query: str,
-        kinds: Optional[List[str]] = None,
-        limit: int = 5,
-        history: Optional[List[Dict[str, Any]]] = None,
-    ) -> Any:
-        """自由对话检索证据接口：封装本地只读古籍全文 FTS5 与规范化处方库。
-
-        通过 Adapter 防腐层输出包含 64 位 SHA-256 回读核验的 FreeDialogueEvidenceBundleV1。
-        业务层严禁直接打开物理文件。
-        """
-        from app.chatcore.evidence import evidence_orchestrator
-        return evidence_orchestrator.search_evidence(query=query, kinds=kinds, limit=limit, history=history)
-
-    def ensure_fixture(self, fixture_id: str, content: Dict[str, Any]) -> str:
-        """写入最小知识 fixture（A.1 集成验收用），不冒充知识库完成。"""
-        import json as _json
-
-        uri = self.uri.knowledge_fixture(fixture_id)
-        try:
-            self.client.write_content(uri, _json.dumps(content, ensure_ascii=False, sort_keys=True), mode="create", wait=False)
-            return "created"
-        except StorageError as e:
-            raise RuntimeError(f"知识 fixture 写入失败: {e}") from e
+    def search_evidence(self, query: str, kinds=None, limit: int = 5, history=None) -> Any:
+        """Return the application's evidence bundle directly from local packages."""
+        import hashlib
+        from app.chatcore.schemas import EvidenceItemV1, FreeDialogueEvidenceBundleV1
+        result = self.search_classics(query, limit) if kinds is None or 'classic' in kinds or 'formula' in kinds else RetrievalResult(status='no_match')
+        items = [EvidenceItemV1(
+            evidence_id=f'ev-local-{i:03d}', kind='classic', title=r['formula_name'],
+            locator=f"{r['source']} / {r['chapter']} / {r['id']}", source_ref=r['uri'],
+            content=r['content'], content_hash=hashlib.sha256(r['content'].encode('utf-8')).hexdigest(),
+            provenance='local_fts5', verification='verified', score=1.0,
+        ) for i, r in enumerate(result.items, 1)]
+        return FreeDialogueEvidenceBundleV1(query=query, sources=items, retrieval_status=result.status)
 
 
-# 全局实例
-knowledge_engine = KnowledgeEngine()
+KnowledgeEngine = LocalKnowledgeEngine
+knowledge_engine = LocalKnowledgeEngine()

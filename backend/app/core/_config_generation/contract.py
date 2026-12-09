@@ -17,9 +17,9 @@ _ALLOWED_PATCH_SECTIONS = {"providers", "agents", "openviking", "ov_service", "p
 
 # 知识资产清单：用于推导真实 knowledge_config_revision（存在性、大小、mtime）
 _KNOWLEDGE_ASSETS = (
-    Path("03_资料区") / "古籍图谱" / "knowledge_fts.db",
-    Path("03_资料区") / "处方库" / "prescription_formulas_normalized.jsonl",
-    Path("03_资料区") / "中成药库" / "cpm_products_normalized.jsonl",
+    Path("data") / "demo_kb" / "contraindications_basic.json",
+    Path("data") / "demo_kb" / "classics_shanghan_jingui.jsonl",
+    Path("data") / "demo_kb" / "README.md",
 )
 
 
