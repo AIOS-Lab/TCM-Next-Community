@@ -2,6 +2,8 @@ import { operatorMessage } from '../../lib/operatorMessage';
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Cpu, Activity, Info, Settings, Loader2, Save, SlidersHorizontal, User, FolderOpen } from 'lucide-react';
 import type { ConfigView, ConfigWriteError, ConfigWriteResponse, SettingsTabId, SystemConfig } from './types';
+import TabSeats from './TabSeats';
+import TabKnowledge from './TabKnowledge';
 import TabProviders from './TabProviders';
 import TabHealth from './TabHealth';
 import TabLicense from './TabLicense';
@@ -180,7 +182,7 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   };
 
   const isModified = JSON.stringify(config) !== JSON.stringify(initialConfig);
-  const isConfigTab = activeTab === 'providers';
+  const isConfigTab = activeTab === 'providers' || activeTab === 'seats';
 
   return (
     <div
@@ -223,8 +225,10 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <FolderOpen size={14} /><span>数据与档案</span>
             </button>
             <button type="button" className={`settings-tab-btn ${activeTab === 'providers' ? 'active' : ''}`} onClick={() => setActiveTab('providers')}>
-              <Cpu size={14} /><span>AI 分析与知识底座</span>
+              <Cpu size={14} /><span>AI 模型接入</span>
             </button>
+            <button type="button" className={`settings-tab-btn ${activeTab === 'seats' ? 'active' : ''}`} onClick={() => setActiveTab('seats')}>三席协同策略</button>
+            <button type="button" className={`settings-tab-btn ${activeTab === 'knowledge' ? 'active' : ''}`} onClick={() => setActiveTab('knowledge')}>知识库与提示词包</button>
             <button type="button" className={`settings-tab-btn ${activeTab === 'diagnostics' ? 'active' : ''}`} onClick={() => setActiveTab('diagnostics')}>
               <Activity size={14} /><span>诊断与支持</span>
             </button>
@@ -252,6 +256,8 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                   <TabHealth config={config} onChange={setConfig} savedConfig={initialConfig} runtimeRules={configView?.runtime_unit_rules} />
                 </div>
               )}
+              {activeTab === 'seats' && <TabSeats config={config} onChange={setConfig} />}
+              {activeTab === 'knowledge' && <TabKnowledge />}
               {activeTab === 'diagnostics' && <TabDiagnostics config={config} />}
               {activeTab === 'about' && (
                 <div className="settings-tab-pane settings-combined-pane">

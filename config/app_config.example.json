@@ -75,5 +75,15 @@
     "provider_request_timeout_ms": 60000,
     "free_dialogue_provider_timeout_ms": 60000,
     "intake_supplement_timeout_ms": 30000
+  },
+  "cloud": {
+    "enabled": true,
+    "telemetry_enabled": true,
+    "base_url": "https://tcm.prismos.org/api/v1",
+    "timeout_ms": 10000,
+    "max_retries": 2,
+    "retry_backoff_ms": 1500,
+    "cache_ttl_seconds": 43200,
+    "cache_dir": "./data/cloud_cache"
   }
 }

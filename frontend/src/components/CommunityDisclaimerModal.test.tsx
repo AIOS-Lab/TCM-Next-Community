@@ -11,7 +11,7 @@ describe('社区版首次启动确认', () => {
     const accepted = vi.fn();
     render(<CommunityDisclaimerModal onAccepted={accepted} />);
     expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBe('true');
-    const button = screen.getByRole('button', { name: '我已知情并同意进入' }) as HTMLButtonElement;
+    const button = screen.getByRole('button', { name: '我已知情，直接进入工作台' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     fireEvent.click(button);
     expect(accepted).not.toHaveBeenCalled();
@@ -32,7 +32,7 @@ describe('社区版首次启动确认', () => {
     expect(hasAcceptedDisclaimer()).toBe(false);
     render(<CommunityDisclaimerModal />);
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByRole('button', { name: '我已知情，直接进入工作台' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
@@ -47,6 +47,10 @@ describe('配置视图空字段兜底', () => {
       runtime_revision: null,
       config_public: {} as any,
       credentials: {},
+      component_revisions: { models: null, openviking: null },
+      pending_restart: [],
+      startup_mode: 'normal',
+      errors: [],
     });
     expect(cfg.server.port).toBe(18000);
     expect(cfg.agents.ui_provider).toBeTruthy();

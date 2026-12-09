@@ -175,4 +175,4 @@ export interface CapabilitiesView {
   checked_at: number;
 }
 
-export type SettingsTabId = 'preferences' | 'operator' | 'data' | 'providers' | 'diagnostics' | 'about';
+export type SettingsTabId = 'preferences' | 'operator' | 'data' | 'providers' | 'seats' | 'knowledge' | 'diagnostics' | 'about';

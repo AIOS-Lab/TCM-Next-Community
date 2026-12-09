@@ -123,6 +123,58 @@ describe('SettingsModal 组件契约与交互测试', () => {
     vi.restoreAllMocks();
   });
 
+  it('三页签独立切换并保留三席编辑的保存入口', async () => {
+    render(<SettingsModal isOpen onClose={vi.fn()} />);
+    await screen.findByText('系统执行模式');
+    expect(screen.queryByText('三席独立任务绑定')).toBeNull();
+    fireEvent.click(screen.getByText('三席协同策略'));
+    expect(await screen.findByText('三席独立任务绑定')).toBeTruthy();
+    fireEvent.click(screen.getByText('启用三路模型绑定'));
+    expect(screen.getByLabelText('业务采集超时毫秒')).toHaveProperty('value', '60000');
+    expect(screen.getByText('保存')).toBeTruthy();
+    fireEvent.click(screen.getByText('知识库与提示词包'));
+    expect(await screen.findByText(/25 条《伤寒金匮》/)).toBeTruthy();
+    fireEvent.click(screen.getByText('手动检查更新'));
+    await waitFor(() => expect(client.apiPost).toHaveBeenCalledWith('/system/cloud/refresh', {}, 10000));
+    fireEvent.click(screen.getByText('AI 模型接入'));
+    expect(await screen.findByText('模型服务参数 (BYOK)')).toBeTruthy();
+  });
+
+  it('目录无响应时静默使用内置平台，并回填接口与双模型', async () => {
+    render(<SettingsModal isOpen onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: '选用DeepSeek' }));
+    expect(screen.getByLabelText('服务接口地址 (API Base)')).toHaveProperty('value', 'https://api.deepseek.com/v1');
+    expect(screen.getByLabelText('对话模型名称 (Chat)')).toHaveProperty('value', 'deepseek-chat');
+    expect(screen.getByLabelText('深度思考模型名称 (Reasoner)')).toHaveProperty('value', 'deepseek-reasoner');
+    expect(screen.getAllByText('去注册').every(a => a.getAttribute('rel') === 'noopener noreferrer')).toBe(true);
+  });
+
+  it('复制动态代配指令包且不含输入的密钥', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    render(<SettingsModal isOpen onClose={vi.fn()} />);
+    fireEvent.change(await screen.findByPlaceholderText('请输入供应商密钥凭据'), { target: { value: 'secret-only-local' } });
+    fireEvent.click(screen.getByText('一键复制代配指令包'));
+    await screen.findByText('已复制');
+    const prompt = writeText.mock.calls[0][0];
+    expect(prompt).toContain('config/app_config.json');
+    expect(prompt).toContain('http://127.0.0.1:18000/api/v1/system/health');
+    expect(prompt).toContain('严禁上传或外传密钥');
+    expect(prompt).toContain('deepseek-reasoner');
+    expect(prompt).not.toContain('secret-only-local');
+  });
+
+  it('匿名统计展示本机标识并提交关闭开关', async () => {
+    vi.mocked(client.apiGet).mockImplementation(path => Promise.resolve(path === '/system/config' ? mockConfigView : { client_id: 'local-random-id', cloud_enabled: true, telemetry_enabled: true }));
+    const patch = vi.spyOn(client, 'apiPatch').mockResolvedValue({ telemetry_enabled: false });
+    render(<SettingsModal isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByText('工作台偏好'));
+    await screen.findByText('local-random-id');
+    fireEvent.click(screen.getByRole('switch', { name: '匿名安装与运行统计' }));
+    await screen.findByText('已关闭，点击开启');
+    expect(patch).toHaveBeenCalledWith('/system/cloud/telemetry', { telemetry_enabled: false }, 10000);
+  });
+
   it('当 isOpen 为 false 时不渲染任何节点', () => {
     const { container } = render(<SettingsModal isOpen={false} onClose={vi.fn()} />);
     expect(container.firstChild).toBeNull();
@@ -136,12 +188,12 @@ describe('SettingsModal 组件契约与交互测试', () => {
         : path === '/system/health' ? mockHealth : mockCapabilities,
     ));
     render(<SettingsModal isOpen onClose={vi.fn()} />);
-    fireEvent.click(await screen.findByText('AI 分析与知识底座'));
+    fireEvent.click(await screen.findByText('AI 模型接入'));
     expect(await screen.findByText(/已保存规则版本：saved-v2/)).toBeTruthy();
     expect(screen.getByText(/当前生效规则版本：runtime-v1/)).toBeTruthy();
   });
 
-  it('当 isOpen 为 true 时展示设置标题并默认进入“AI 分析与知识底座”', async () => {
+  it('当 isOpen 为 true 时展示设置标题并默认进入“AI 模型接入”', async () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
     expect(screen.getByText('设置与支持')).toBeDefined();
     await waitFor(() => {
@@ -150,18 +202,18 @@ describe('SettingsModal 组件契约与交互测试', () => {
     });
   });
 
-  it('提供六个清晰分区，普通偏好与诊断支持分离', async () => {
+  it('提供八个清晰分区，普通偏好与诊断支持分离', async () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
     await screen.findByText('系统执行模式');
-    for (const label of ['工作台偏好', '当前操作者', '数据与档案', 'AI 分析与知识底座', '诊断与支持', '关于与免责']) {
+    for (const label of ['工作台偏好', '当前操作者', '数据与档案', 'AI 模型接入', '三席协同策略', '知识库与提示词包', '诊断与支持', '关于与免责']) {
       expect(screen.getByText(label)).toBeDefined();
     }
   });
 
-  it('支持切换至“AI 分析与知识底座”并展示健康探针', async () => {
+  it('支持切换至“AI 模型接入”并展示健康探针', async () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
-    await waitFor(() => screen.getByText('AI 分析与知识底座'));
-    fireEvent.click(screen.getByText('AI 分析与知识底座'));
+    await waitFor(() => screen.getByText('AI 模型接入'));
+    fireEvent.click(screen.getByText('AI 模型接入'));
 
     await waitFor(() => {
       expect(screen.getByText('核心独立常驻服务监控')).toBeDefined();

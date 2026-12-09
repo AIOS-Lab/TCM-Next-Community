@@ -27,6 +27,7 @@ data/config/
 data/jobs/
 data/run/
 data/custom_kb/
+data/cloud_cache/
 config/app_config.json
 config/app_config.local.json
 *.bak

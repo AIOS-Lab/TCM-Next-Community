@@ -1,0 +1,92 @@
+{
+  "schema_version": "provider_catalog.v1",
+  "updated_at": "2026-12-09T00:00:00Z",
+  "disclosure": "当前内置目录均为官方入口，无推荐返佣链接；您可自由使用任意 OpenAI 兼容服务。",
+  "providers": [
+    {
+      "id": "aliyun_bailian",
+      "name": "阿里云百炼",
+      "badge": "官方入口",
+      "description": "模型可用性与费用以平台当前说明为准。",
+      "register_url": "https://bailian.console.aliyun.com/",
+      "api_key_guide_url": "https://help.aliyun.com/zh/model-studio/get-api-key",
+      "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "default_chat_model": "qwen-plus",
+      "default_reasoner_model": "deepseek-r1",
+      "api_key_steps": [
+        "进入官方平台并注册或登录。",
+        "在控制台创建 API 密钥并仅保存到本机设置。",
+        "核对模型权限、模型标识与计费规则后测试连接。"
+      ],
+      "is_referral": false
+    },
+    {
+      "id": "bigmodel",
+      "name": "智谱 BigModel",
+      "badge": "官方入口",
+      "description": "模型可用性与费用以平台当前说明为准。",
+      "register_url": "https://bigmodel.cn/",
+      "api_key_guide_url": "https://docs.bigmodel.cn/",
+      "api_base": "https://open.bigmodel.cn/api/paas/v4",
+      "default_chat_model": "glm-4-plus",
+      "default_reasoner_model": "glm-z1-air",
+      "api_key_steps": [
+        "进入官方平台并注册或登录。",
+        "在控制台创建 API 密钥并仅保存到本机设置。",
+        "核对模型权限、模型标识与计费规则后测试连接。"
+      ],
+      "is_referral": false
+    },
+    {
+      "id": "siliconflow",
+      "name": "硅基流动",
+      "badge": "官方入口",
+      "description": "模型可用性与费用以平台当前说明为准。",
+      "register_url": "https://cloud.siliconflow.cn/",
+      "api_key_guide_url": "https://docs.siliconflow.cn/",
+      "api_base": "https://api.siliconflow.cn/v1",
+      "default_chat_model": "Qwen/Qwen2.5-72B-Instruct",
+      "default_reasoner_model": "deepseek-ai/DeepSeek-R1",
+      "api_key_steps": [
+        "进入官方平台并注册或登录。",
+        "在控制台创建 API 密钥并仅保存到本机设置。",
+        "核对模型权限、模型标识与计费规则后测试连接。"
+      ],
+      "is_referral": false
+    },
+    {
+      "id": "volcengine",
+      "name": "火山方舟",
+      "badge": "官方入口",
+      "description": "模型可用性与费用以平台当前说明为准。",
+      "register_url": "https://console.volcengine.com/ark",
+      "api_key_guide_url": "https://www.volcengine.com/docs/82379",
+      "api_base": "https://ark.cn-beijing.volces.com/api/v3",
+      "default_chat_model": "doubao-seed-1-6",
+      "default_reasoner_model": "deepseek-r1",
+      "api_key_steps": [
+        "进入官方平台并注册或登录。",
+        "在控制台创建 API 密钥并仅保存到本机设置。",
+        "核对模型权限、模型标识与计费规则后测试连接。"
+      ],
+      "is_referral": false
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "badge": "官方入口",
+      "description": "模型可用性与费用以平台当前说明为准。",
+      "register_url": "https://platform.deepseek.com/",
+      "api_key_guide_url": "https://api-docs.deepseek.com/zh-cn/",
+      "api_base": "https://api.deepseek.com/v1",
+      "default_chat_model": "deepseek-chat",
+      "default_reasoner_model": "deepseek-reasoner",
+      "api_key_steps": [
+        "进入官方平台并注册或登录。",
+        "在控制台创建 API 密钥并仅保存到本机设置。",
+        "核对模型权限、模型标识与计费规则后测试连接。"
+      ],
+      "is_referral": false
+    }
+  ]
+}

@@ -1,4 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { apiGet, apiPatch } from '../../lib/client';
+
+interface CloudStatus { client_id: string; telemetry_enabled: boolean; cloud_enabled: boolean }
+export function TelemetryPreferences() {
+  const [status, setStatus] = useState<CloudStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    let active = true;
+    void apiGet<CloudStatus>('/system/cloud/status', 10000).then(data => {
+      if (active && typeof data?.telemetry_enabled === 'boolean') setStatus(data);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  return <section className="settings-section"><h3>匿名安装与运行统计</h3>
+    <p>仅发送本机随机标识、安装或运行事件、版本及系统类型；首次安装及每日最多一次运行统计。云端仅汇总地域，不保存原始 IP。不会上传健康档案、四诊记录、研析结果、API 密钥或硬件序列号。关闭后停止统计，不影响本地功能。</p>
+    <p>本机随机 client_id：<code>{status?.client_id || '暂不可读'}</code></p>
+    <button type="button" role="switch" aria-label="匿名安装与运行统计" aria-checked={status?.telemetry_enabled ?? false} disabled={!status || busy} onClick={async () => {
+      if (!status) return;
+      setBusy(true);
+      try {
+        const next = await apiPatch<CloudStatus>('/system/cloud/telemetry', { telemetry_enabled: !status.telemetry_enabled }, 10000);
+        if (typeof next?.telemetry_enabled === 'boolean') { setStatus({ ...status, ...next }); setMessage('设置已更新'); }
+        else setMessage('暂未确认变更，请稍后重试');
+      } catch { setMessage('暂未确认变更，请稍后重试'); }
+      finally { setBusy(false); }
+    }}>{status ? status.telemetry_enabled ? '已开启，点击关闭' : '已关闭，点击开启' : '统计状态暂不可读'}</button>
+    {status && !status.cloud_enabled && <p>云端连接已关闭，当前不发送统计。</p>}<p role="status">{message}</p>
+  </section>;
+}
 import { Check, Layout, Moon, Sun, Type } from 'lucide-react';
 import { useWorkbenchStore, type FontScale } from '../../store/useWorkbenchStore';
 
@@ -27,6 +57,7 @@ export default function TabPreferences() {
 
   return (
     <div className="settings-tab-pane">
+      <TelemetryPreferences />
       <div className="settings-section">
         <div className="settings-section-title"><span>工作台显示偏好</span></div>
         <div className="settings-card">

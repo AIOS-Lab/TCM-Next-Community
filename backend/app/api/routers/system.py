@@ -162,3 +162,42 @@ async def patch_system_setup(payload: Dict[str, Any]):
             status_code=exc.status_code,
             content={"error_type": "setup_error", "code": exc.code, "message": str(exc)},
         )
+
+
+# Optional cloud metadata; sync handlers run in FastAPI's worker pool.
+from pydantic import BaseModel, StrictBool
+from app.core.cloud_sync import cloud_sync_client
+
+
+class CloudTelemetryPatch(BaseModel):
+    telemetry_enabled: StrictBool
+
+
+@router.get("/system/cloud/status")
+def cloud_status():
+    return cloud_sync_client.status()
+
+
+@router.get("/system/cloud/manifest")
+def cloud_manifest():
+    return cloud_sync_client.read_nonblocking("manifest")
+
+
+@router.get("/system/cloud/notices")
+def cloud_notices():
+    return cloud_sync_client.read_nonblocking("notices")
+
+
+@router.get("/system/cloud/providers")
+def cloud_providers():
+    return cloud_sync_client.read_nonblocking("providers")
+
+
+@router.post("/system/cloud/refresh")
+def cloud_refresh():
+    return cloud_sync_client.refresh()
+
+
+@router.patch("/system/cloud/telemetry")
+def cloud_telemetry(payload: CloudTelemetryPatch):
+    return cloud_sync_client.set_telemetry(payload.telemetry_enabled)

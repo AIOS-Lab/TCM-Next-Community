@@ -1,3 +1,4 @@
+import { startDemo } from '../onboarding/demoCase';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -240,6 +241,7 @@ export default function Topbar() {
 
       <span className="topbar-positioning">传统中医 · AI 辨证研习工作台</span>
       <div className="topbar-tools">
+        <button type="button" className="btn btn-sm" data-testid="topbar-tour-btn" onClick={startDemo}>新手体验</button>
         <TemporalCapsule />
         <div className="topbar-font">
           <Type size={13} aria-hidden="true" />
@@ -262,7 +264,7 @@ export default function Topbar() {
           className="btn btn-icon btn-sm"
           aria-label="系统设置"
           title="系统设置"
-          data-testid="workbench-settings-btn"
+          data-testid="workbench-settings-btn" data-tour-target="topbar-settings"
           onClick={openSettings}
         >
           <Settings className="ic-14" />

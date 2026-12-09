@@ -1,3 +1,7 @@
+import { demoCase, useDemoOnboarding, exitDemo } from '../onboarding/demoCase';
+import DemoResultPanel from '../onboarding/DemoResultPanel';
+import SpotlightTour from '../onboarding/SpotlightTour';
+import CloudNoticeBanner from '../onboarding/CloudNoticeBanner';
 import { operatorMessage } from '../../lib/operatorMessage';
 import React, { useEffect, useRef, useState } from 'react';
 import { WorkbenchStream, streamAnalysisRun } from '../../lib/sse';
@@ -20,7 +24,7 @@ import { useProfileRecordView } from './ProfileRecordView';
 // 顶层工作台：组合三栏与两条拖拽手柄，并挂载 /workbench/stream 的 SSE 订阅。
 //
 
-export default function Workbench() {
+function LiveWorkbench() {
   const workflowId = useWorkbenchStore((s) => s.workflowId);
   const recordSelection = useWorkbenchStore((s) => s.recordSelection);
   const recordView = useProfileRecordView(recordSelection);
@@ -341,6 +345,7 @@ export default function Workbench() {
   return (
     <div className="app workbench-app">
       <Topbar />
+      <CloudNoticeBanner />
       <div
         className="app-body workbench"
         data-testid="workbench-grid"
@@ -357,7 +362,7 @@ export default function Workbench() {
           overflowY: 'hidden',
         }}
       >
-        <RailLeft />
+        <div data-tour-target="left-rail" style={{ minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}><RailLeft /></div>
 
         {/* 左 Splitter 手柄：折叠态下图标栏宽由配置固定，拖拽无意义故禁用（不做虚假可拖） */}
         {!railCollapsed && (
@@ -382,7 +387,7 @@ export default function Workbench() {
         />
         )}
 
-        <div className="wb-main-reading" hidden={rightFocused}>
+        <div data-tour-target="center-intake" className="wb-main-reading" hidden={rightFocused}>
           <div className="wb-center-content" style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden', height: '100%' }}><fieldset disabled={deletionPending || recordReadOnly} aria-label="当前档案信息采集现场" data-record-readonly={recordReadOnly ? 'true' : 'false'} style={{ display: 'contents' }}><CenterMain /></fieldset></div>
         </div>
 
@@ -404,10 +409,25 @@ export default function Workbench() {
           />
         )}
 
-        <RightSide />
+        <div data-tour-target="right-results" style={{ minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}><RightSide /></div>
       </div>
 
       <Statusbar />
     </div>
   );
+}
+
+export default function Workbench() {
+  const demo = useDemoOnboarding();
+  if (!demo.active) return <LiveWorkbench />;
+  return <div className="app workbench-app">
+    <Topbar /><CloudNoticeBanner />
+    <aside className="tcm-demo-banner"><span>内置案例 · 离线只读演示，不占档案配额</span><button type="button" className="btn btn-sm" onClick={exitDemo}>退出演示，开始我的研析</button></aside>
+    <div className="tcm-demo-grid">
+      <aside data-tour-target="left-rail"><h2>健康档案与专科目录</h2><p>最多 8 份档案 · 演示不占配额</p><h3>经典方证研习</h3><p>{demoCase.title}</p><p>太阳病 · 经方研习</p></aside>
+      <main data-tour-target="center-intake"><h2>{demoCase.title}</h2><p>1 主诉 → 2 四诊 → 3 核对</p><label>主诉<textarea readOnly value={demoCase.chiefComplaint} /></label>{demoCase.observations.map(([label, value]) => <label key={label}>{label}<input readOnly value={value} /></label>)}<p>{demoCase.source}</p></main>
+      <div data-tour-target="right-results" style={{ padding: 0 }}><DemoResultPanel /></div>
+    </div>
+    {demo.tour && <SpotlightTour key={demo.revision} />}
+  </div>;
 }

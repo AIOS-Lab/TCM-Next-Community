@@ -169,6 +169,27 @@ class StorageConfig(BaseModel):
     db_filename: str = "local.db"
 
 
+class CloudConfig(BaseModel):
+    enabled: bool = True
+    telemetry_enabled: bool = True
+    base_url: str = "https://tcm.prismos.org/api/v1"
+    timeout_ms: int = Field(default=10000, gt=0)
+    max_retries: int = Field(default=2, ge=0, le=2)
+    retry_backoff_ms: int = Field(default=1500, ge=0)
+    cache_ttl_seconds: int = Field(default=43200, ge=0)
+    cache_dir: str = "./data/cloud_cache"
+
+    @model_validator(mode="after")
+    def environment_overrides(self):
+        self.base_url = os.environ.get("TCM_COMMUNITY_CLOUD_BASE_URL", self.base_url).rstrip("/")
+        override = os.environ.get("TCM_COMMUNITY_CLOUD_ENABLED")
+        if override is not None:
+            if override.lower() not in {"true", "false", "1", "0"}:
+                raise ValueError("TCM_COMMUNITY_CLOUD_ENABLED must be true/false/1/0")
+            self.enabled = override.lower() in {"true", "1"}
+        return self
+
+
 class CommunityConfig(BaseModel):
     max_profiles: int = Field(default=8, ge=1)
 
@@ -208,6 +229,7 @@ class AppConfig(BaseModel):
     openviking: Optional[OpenVikingConfig] = None
     edition: str = "community"
     storage: StorageConfig = Field(default_factory=StorageConfig)
+    cloud: CloudConfig = Field(default_factory=CloudConfig)
     community: CommunityConfig = Field(default_factory=CommunityConfig)
     knowledge: KnowledgeConfig = Field(default_factory=KnowledgeConfig)
     providers: Dict[str, ProviderItem] = Field(default_factory=dict)

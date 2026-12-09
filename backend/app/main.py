@@ -47,6 +47,9 @@ _verify_prompt_bundle()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期不自动写入档案，也不写签名身份；身份在首次受控使用时惰性建立。"""
+    import threading
+    from app.core.cloud_sync import cloud_sync_client
+    threading.Thread(target=cloud_sync_client.startup, name="cloud-sync", daemon=True).start()
     yield
 
 

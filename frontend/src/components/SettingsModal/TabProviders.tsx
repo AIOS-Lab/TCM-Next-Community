@@ -1,8 +1,11 @@
 import { operatorMessage } from '../../lib/operatorMessage';
 import { UiInput, UiSelect } from '../ui';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import builtinCatalog from '../../../../config/ui/provider-catalog.json';
+import { buildAgentHelperPrompt, type ProviderCatalogData } from '../../features/onboarding/agentHelperPrompt';
+import { apiGet } from '../../lib/client';
 import { Eye, EyeOff, CheckCircle2, AlertCircle, Loader2, PlayCircle } from 'lucide-react';
-import type { AgentsConfig, ModelItemConfig, ProviderItemConfig, ProviderTestResult, RouteConfig, SystemConfig } from './types';
+import type { ModelItemConfig, ProviderItemConfig, ProviderTestResult, SystemConfig } from './types';
 import { apiPost } from '../../lib/client';
 
 interface TabProvidersProps {
@@ -10,30 +13,8 @@ interface TabProvidersProps {
   onChange: (updated: SystemConfig) => void;
 }
 
-const ROUTE_LABELS: Record<'intake' | 'reasoning' | 'review', string> = {
-  intake: '业务采集',
-  reasoning: '业务推理',
-  review: '独立审核',
-};
-
 function emptyProvider(): ProviderItemConfig {
   return { api_base: '', api_key: '', model_chat: '', model_reasoner: '', enabled: true, models: {} };
-}
-
-function emptyRoutes(config: SystemConfig): Record<'intake' | 'reasoning' | 'review', RouteConfig> {
-  const providerFor = (route: 'intake' | 'reasoning' | 'review') => (
-    route === 'intake' ? config.agents.ui_provider
-      : route === 'reasoning' ? config.agents.reasoning_provider
-        : config.agents.review_provider
-  );
-  const modelFor = (route: 'intake' | 'reasoning' | 'review') => (
-    route === 'reasoning' ? 'legacy_reasoner' : 'legacy_chat'
-  );
-  return {
-    intake: { provider_id: providerFor('intake'), model_id: modelFor('intake'), timeout_ms: 240000 },
-    reasoning: { provider_id: providerFor('reasoning'), model_id: modelFor('reasoning'), timeout_ms: 240000 },
-    review: { provider_id: providerFor('review'), model_id: modelFor('review'), timeout_ms: 240000 },
-  };
 }
 
 export default function TabProviders({ config, onChange }: TabProvidersProps) {
@@ -43,6 +24,17 @@ export default function TabProviders({ config, onChange }: TabProvidersProps) {
   const [testResult, setTestResult] = useState<ProviderTestResult | null>(null);
   const [probeModelId, setProbeModelId] = useState('');
 
+  const [catalog, setCatalog] = useState<ProviderCatalogData>(builtinCatalog);
+  const [copyStatus, setCopyStatus] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const loadCatalog = async () => {
+    try {
+      const data = await apiGet<ProviderCatalogData>('/system/cloud/providers', 10000);
+      if (data?.schema_version === 'provider_catalog.v1' && Array.isArray(data.providers) && data.providers.length && data.providers.every(p => p.id && p.name && p.register_url?.startsWith('https://') && p.api_base?.startsWith('https://') && Array.isArray(p.api_key_steps))) setCatalog(data);
+    } catch { /* 静默保留内置目录 */ }
+  };
+  useEffect(() => { void loadCatalog(); }, []);
+  const prompt = buildAgentHelperPrompt(catalog);
   const currentProvider: ProviderItemConfig = config.providers?.[activeProviderKey] || emptyProvider();
   const explicit = Boolean(config.agents?.routes);
   const models = currentProvider.models ?? {};
@@ -73,31 +65,6 @@ export default function TabProviders({ config, onChange }: TabProvidersProps) {
     if (selectedProbeModel === modelId) setProbeModelId('');
   };
 
-  const enableExplicitRoutes = () => {
-    const providers = { ...config.providers };
-    for (const [providerId, provider] of Object.entries(providers)) {
-      const providerModels = { ...(provider.models ?? {}) };
-      if (provider.model_chat && !providerModels.legacy_chat) {
-        providerModels.legacy_chat = { name: provider.model_chat, reasoning_effort: provider.reasoning_effort ?? null };
-      }
-      if (provider.model_reasoner && !providerModels.legacy_reasoner) {
-        providerModels.legacy_reasoner = { name: provider.model_reasoner, reasoning_effort: provider.reasoning_effort ?? null };
-      }
-      providers[providerId] = { ...provider, models: providerModels };
-    }
-    onChange({ ...config, providers, agents: { ...config.agents, routes: emptyRoutes(config) } });
-  };
-
-  const updateRoute = (routeId: 'intake' | 'reasoning' | 'review', patch: Partial<RouteConfig>) => {
-    const routes = config.agents.routes ?? emptyRoutes(config);
-    onChange({ ...config, agents: { ...config.agents, routes: { ...routes, [routeId]: { ...routes[routeId], ...patch } } } });
-  };
-
-  const handleSeatChange = (seat: 'ui_provider' | 'reasoning_provider' | 'review_provider', providerName: string) => {
-    const agents: AgentsConfig = { ...config.agents, [seat]: providerName };
-    onChange({ ...config, agents });
-  };
-
   const handleTestConnection = async () => {
     setTestLoading(true);
     setTestResult(null);
@@ -123,10 +90,28 @@ export default function TabProviders({ config, onChange }: TabProvidersProps) {
   };
 
   const providerKeys = Object.keys(config.providers);
-  const routeIds: Array<'intake' | 'reasoning' | 'review'> = ['intake', 'reasoning', 'review'];
+
 
   return (
     <div className="settings-tab-pane">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+        <section className="settings-card" style={{ flex: '1 1 280px', minWidth: 0 }}>
+          <h3>还没有 AI 密钥？选一家平台快速注册</h3>
+          <button type="button" disabled={refreshing} onClick={async () => { setRefreshing(true); try { await apiPost('/system/cloud/refresh', {}); await loadCatalog(); } catch {} finally { setRefreshing(false); } }}>刷新列表</button>
+          <p>{catalog.disclosure}</p>
+          {catalog.providers.map(entry => <article key={entry.id}>
+            <strong>{entry.name}</strong> <span>{entry.badge}</span><p>{entry.description}</p>
+            <a href={entry.register_url} target="_blank" rel="noopener noreferrer">去注册</a>{' '}
+            <button type="button" aria-label={`选用${entry.name}`} onClick={() => { updateProvider({ api_base: entry.api_base, model_chat: entry.default_chat_model, model_reasoner: entry.default_reasoner_model, models: explicit ? { ...models, legacy_chat: { name: entry.default_chat_model }, legacy_reasoner: { name: entry.default_reasoner_model } } : {} }); setTestResult(null); }}>选用此平台</button>
+          </article>)}
+        </section>
+        <section className="settings-card" style={{ flex: '1 1 280px', minWidth: 0 }}>
+          <h3>不会自己配？让豆包 / WorkBuddy 帮您配</h3>
+          <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(prompt); setCopyStatus('已复制'); } catch { setCopyStatus('请展开预览，手动复制'); } }}>一键复制代配指令包</button>
+          <span role="status">{copyStatus}</span>
+          <details><summary>预览代配指令</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{prompt}</pre></details>
+        </section>
+      </div>
       <div className="settings-section">
         <label htmlFor="community-provider-template">OpenAI 兼容接口预置模板</label>
         <select id="community-provider-template" defaultValue="" onChange={event => {
@@ -243,41 +228,6 @@ export default function TabProviders({ config, onChange }: TabProvidersProps) {
         </div>
       </div>
 
-      <div className="settings-section">
-        <div className="settings-section-title">
-          <span>三席独立任务绑定</span>
-          {!explicit && <button type="button" className="btn btn-sm btn-ghost" onClick={enableExplicitRoutes}>启用三路模型绑定</button>}
-        </div>
-        <div className="settings-grid-3">
-          {routeIds.map((routeId, index) => {
-            const route = config.agents?.routes?.[routeId];
-            const providerId = route?.provider_id ?? [config.agents.ui_provider, config.agents.reasoning_provider, config.agents.review_provider][index];
-            const providerModels = config.providers[providerId]?.models ?? {};
-            return (
-              <div className="settings-form-row" key={routeId}>
-                <label className="settings-label">{ROUTE_LABELS[routeId]}</label>
-                <UiSelect className="settings-select" aria-label={`${ROUTE_LABELS[routeId]}连接`} value={providerId}
-                  onChange={(event) => explicit ? updateRoute(routeId, { provider_id: event.target.value, model_id: '' })
-                    : handleSeatChange((['ui_provider', 'reasoning_provider', 'review_provider'] as const)[index], event.target.value)}>
-                  {providerKeys.map((providerKey) => <option key={providerKey} value={providerKey}>{providerKey.toUpperCase()}</option>)}
-                </UiSelect>
-                {explicit && (
-                  <>
-                    <UiSelect className="settings-select" aria-label={`${ROUTE_LABELS[routeId]}模型`} value={route?.model_id ?? ''}
-                      onChange={(event) => updateRoute(routeId, { model_id: event.target.value })}>
-                      <option value="">选择模型</option>
-                      {Object.keys(providerModels).map((modelId) => <option key={modelId} value={modelId}>{providerModels[modelId].name || modelId}</option>)}
-                    </UiSelect>
-                    <UiInput className="settings-input" type="number" min={1} aria-label={`${ROUTE_LABELS[routeId]}超时毫秒`}
-                      value={route?.timeout_ms ?? 240000} onChange={(event) => updateRoute(routeId, { timeout_ms: Number(event.target.value) })} />
-                  </>
-                )}
-                <div className="settings-label-sub">保存、应用、连接测试与真实业务验证分别留证</div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }
