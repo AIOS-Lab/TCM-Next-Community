@@ -108,16 +108,6 @@ app.include_router(api_v1_router)
 app.include_router(chatcore_router)
 
 
-@app.get("/")
-async def root():
-    return {
-        "app": config_manager.config.app_name,
-        "version": config_manager.config.version,
-        "docs_url": "/docs",
-        "health_url": "/api/v1/system/health",
-    }
-
-
 @app.get("/health")
 async def health():
     from app.storage.sqlite_db import get_default_db
@@ -126,7 +116,36 @@ async def health():
     return {"status": "ok", "storage": "sqlite", "schema_version": version}
 
 
-if __name__ == "__main__":
-    import uvicorn
-    cfg = config_manager.config.server
-    uvicorn.run("app.main:app", host=cfg.host, port=cfg.port, reload=True)
+def mount_frontend_dist(app, dist_dir=None):
+    from pathlib import Path
+    import sys
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+
+    explicit = dist_dir or os.environ.get('TCM_COMMUNITY_FRONTEND_DIST')
+    candidates = [Path(explicit)] if explicit else [
+        Path(sys.executable).resolve().parent / 'frontend' / 'dist',
+        Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[2])) / 'frontend' / 'dist',
+        Path(__file__).resolve().parents[2] / 'frontend' / 'dist',
+    ]
+    dist = next((p.resolve() for p in candidates if (p / 'index.html').is_file()), None)
+    if dist is None:
+        return False
+    app.router.routes[:] = [route for route in app.router.routes if route.name not in {'frontend-assets', 'community-frontend'}]
+    if (dist / 'assets').is_dir():
+        app.mount('/assets', StaticFiles(directory=dist / 'assets'), name='frontend-assets')
+
+    @app.get('/{path:path}', include_in_schema=False, name='community-frontend')
+    async def frontend(path: str):
+        if path == 'api' or path.startswith('api/') or path == 'health' or path.startswith('health/'):
+            raise HTTPException(status_code=404)
+        return FileResponse(dist / 'index.html')
+    return True
+
+
+mount_frontend_dist(app)
+
+if __name__ == '__main__':
+    from run_server import main
+    main()

@@ -64,13 +64,14 @@ class ConfigValidationError(Exception):
 class ServerConfig(BaseModel):
     host: str = Field(default="127.0.0.1", min_length=1)
     port: int = Field(default=18000, ge=1, le=65535)
+    auto_open_browser: bool = True
     port_range: str = Field(default="18000-18010", min_length=3)
 
 
 class OpenVikingConfig(BaseModel):
     """OpenViking 专属实例配置（A.1 纠偏：显式账户/用户与双命名空间）
 
-    注意：`account`/`user` 是 HTTP 请求身份头来源，不能与 ov-tcm.conf 的
+    注意：`account`/`user` 是 HTTP 请求身份头来源，不能与 本地服务配置文件 的
     default_account/default_user 混同；dev 模式无请求头时会回退 default/default。
     """
 
