@@ -1,0 +1,64 @@
+{
+  "$comment": "GenUI 双引擎运行时参数。数值为工程起点而非承诺；代码只读配置，禁止写死。stale_response_guard 为契约开关，不可关闭。",
+  "schema_version": "1.0",
+  "calibration_status": "uncalibrated",
+  "jit_timeout_ms": 20000,
+  "static_load_timeout_ms": 5000,
+  "max_retry": 1,
+  "retry_backoff_ms": 800,
+  "stale_response_guard": true,
+  "stale_response_guard_note": "契约开关，不可关闭：generationId 与当前不一致的迟到响应必须整体丢弃，不得部分合并，不得覆盖新页面。",
+  "layout": {
+    "rail_default_px": 260,
+    "rail_min_px": 200,
+    "rail_max_px": 340,
+    "artifact_default_px": 420,
+    "artifact_min_px": 340,
+    "artifact_max_px": 560,
+    "center_min_px": 640,
+    "handle_px": 4,
+    "center_min_by_step": {
+      "1": 640,
+      "2": 640,
+      "3": 640
+    },
+    "total_width_constraint": true,
+    "total_width_constraint_note": "左右栏持久化像素宽，中栏 minmax(640px, 1fr)；空间不足时收敛边栏宽度，始终保持文档流，不使用覆盖抽屉。",
+    "center_min_px_narrow": 480,
+    "viewport_matrix": {
+      "min_supported": "1280x720",
+      "recommended": "1440x900",
+      "wide": "1920x1080"
+    },
+    "no_long_scroll": {
+      "judge_target": "证据完整度罗盘 + 双子舱首屏 + 流转栏",
+      "max_height_at_1280x720_px": 650,
+      "max_height_when_expanded_viewports": 2,
+      "forbidden_means": [
+        "缩小字号",
+        "压缩行高",
+        "隐藏必要信息"
+      ]
+    },
+    "narrow_breakpoints": {
+      "three_column_min_px": 1280,
+      "right_drawer_min_px": 1024,
+      "rail_icon_bar_px": 50
+    },
+    "folded_split": {
+      "center": 6,
+      "artifact": 4,
+      "calibration_status": "fixed_by_decision",
+      "_comment": "兼容旧配置解析；不参与工作台布局。"
+    },
+    "calibration_status": "calibrated_by_code_fact"
+  },
+  "feedback": {
+    "autosave_debounce_ms": 500,
+    "calibration_status": "uncalibrated"
+  },
+  "intake": {
+    "tag_promote_threshold": 3,
+    "calibration_status": "uncalibrated"
+  }
+}

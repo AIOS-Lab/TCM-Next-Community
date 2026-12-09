@@ -43,8 +43,8 @@ export default function TabProviders({ config, onChange }: TabProvidersProps) {
   const [testResult, setTestResult] = useState<ProviderTestResult | null>(null);
   const [probeModelId, setProbeModelId] = useState('');
 
-  const currentProvider: ProviderItemConfig = config.providers[activeProviderKey] || emptyProvider();
-  const explicit = Boolean(config.agents.routes);
+  const currentProvider: ProviderItemConfig = config.providers?.[activeProviderKey] || emptyProvider();
+  const explicit = Boolean(config.agents?.routes);
   const models = currentProvider.models ?? {};
   const selectedProbeModel = probeModelId || Object.keys(models)[0] || '';
 
@@ -250,7 +250,7 @@ export default function TabProviders({ config, onChange }: TabProvidersProps) {
         </div>
         <div className="settings-grid-3">
           {routeIds.map((routeId, index) => {
-            const route = config.agents.routes?.[routeId];
+            const route = config.agents?.routes?.[routeId];
             const providerId = route?.provider_id ?? [config.agents.ui_provider, config.agents.reasoning_provider, config.agents.review_provider][index];
             const providerModels = config.providers[providerId]?.models ?? {};
             return (

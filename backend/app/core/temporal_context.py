@@ -31,16 +31,50 @@ def _local_now():
 
 @lru_cache(maxsize=12)
 def _crossings(year):
-    from astronomy import SearchSunLongitude, Time
+    try:
+        from astronomy import SearchSunLongitude, Time
+        results = []
+        for index, term in enumerate(_TERMS):
+            month = index // 2 + 1
+            start = datetime(year, month, 1, tzinfo=timezone.utc) + timedelta(days=12 * (index % 2))
+            found = SearchSunLongitude((285 + 15 * index) % 360, Time.Parse(start.strftime("%Y-%m-%d")), 18)
+            if found is None:
+                raise ValueError("Solar longitude crossing unavailable")
+            results.append((found.Utc().replace(tzinfo=timezone.utc, microsecond=0), term))
+        return tuple(results)
+    except ImportError:
+        return _crossings_pure_python(year)
 
+
+def _solar_longitude_deg(jd: float) -> float:
+    import math
+    t = (jd - 2451545.0) / 36525.0
+    l0 = (280.46646 + 36000.76983 * t + 0.0003032 * t * t) % 360.0
+    m = math.radians((357.52911 + 35999.05029 * t - 0.0001537 * t * t) % 360.0)
+    c = (
+        (1.914602 - 0.004817 * t - 0.000014 * t * t) * math.sin(m)
+        + (0.019993 - 0.000101 * t) * math.sin(2 * m)
+        + 0.000289 * math.sin(3 * m)
+    )
+    omega = math.radians(125.04 - 1934.136 * t)
+    return (l0 + c - 0.00569 - 0.00478 * math.sin(omega)) % 360.0
+
+
+def _crossings_pure_python(year):
+    epoch = datetime(2000, 1, 1, 12, 0, tzinfo=timezone.utc)
     results = []
     for index, term in enumerate(_TERMS):
+        target = (285 + 15 * index) % 360
         month = index // 2 + 1
-        start = datetime(year, month, 1, tzinfo=timezone.utc) + timedelta(days=12 * (index % 2))
-        found = SearchSunLongitude((285 + 15 * index) % 360, Time.Parse(start.strftime("%Y-%m-%d")), 18)
-        if found is None:
-            raise ValueError("Solar longitude crossing unavailable")
-        results.append((found.Utc().replace(tzinfo=timezone.utc, microsecond=0), term))
+        approx = datetime(year, month, 5 + 15 * (index % 2), 12, 0, tzinfo=timezone.utc)
+        jd = 2451545.0 + (approx - epoch).total_seconds() / 86400.0
+        for _ in range(12):
+            diff = (target - _solar_longitude_deg(jd) + 180.0) % 360.0 - 180.0
+            jd += diff / 0.9856474
+            if abs(diff) < 1e-6:
+                break
+        dt = (epoch + timedelta(days=jd - 2451545.0)).replace(microsecond=0)
+        results.append((dt, term))
     return tuple(results)
 
 

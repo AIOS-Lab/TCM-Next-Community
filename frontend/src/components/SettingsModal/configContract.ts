@@ -30,7 +30,33 @@ export function toEditableConfig(view: ConfigView): SystemConfig {
       api_key: '',
     };
   }
-  return { ...(publicConfig as unknown as SystemConfig), providers };
+  const rawServer = (publicConfig.server ?? {}) as Partial<SystemConfig['server']>;
+  const rawAgents = (publicConfig.agents ?? {}) as Partial<SystemConfig['agents']>;
+  const rawWeights = (publicConfig.weights_and_measures ?? {}) as Partial<SystemConfig['weights_and_measures']>;
+  const defaultProviderId = Object.keys(providers)[0] || 'openai_compatible';
+  return {
+    ...(publicConfig as unknown as SystemConfig),
+    app_name: (publicConfig.app_name as string) || 'TCM-Next Community',
+    version: (publicConfig.version as string) || '0.1.0',
+    server: {
+      host: rawServer.host || '127.0.0.1',
+      port: typeof rawServer.port === 'number' ? rawServer.port : 18000,
+      port_range: rawServer.port_range || '18000-19000',
+    },
+    agents: {
+      mode: rawAgents.mode || 'provider',
+      ui_provider: rawAgents.ui_provider || defaultProviderId,
+      reasoning_provider: rawAgents.reasoning_provider || defaultProviderId,
+      review_provider: rawAgents.review_provider || defaultProviderId,
+      ...(rawAgents.routes ? { routes: rawAgents.routes } : {}),
+    },
+    weights_and_measures: {
+      liang_to_gram: typeof rawWeights.liang_to_gram === 'number' ? rawWeights.liang_to_gram : 15.0,
+      qian_to_gram: typeof rawWeights.qian_to_gram === 'number' ? rawWeights.qian_to_gram : 3.0,
+      standard: rawWeights.standard || 'shanghan_lun_han_dynasty',
+    },
+    providers,
+  };
 }
 
 function withoutKey(provider: ProviderItemConfig): Record<string, unknown> {

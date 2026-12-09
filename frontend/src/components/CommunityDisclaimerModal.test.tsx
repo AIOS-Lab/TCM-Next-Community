@@ -36,6 +36,24 @@ describe('社区版首次启动确认', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+import { toEditableConfig } from './SettingsModal/configContract';
+
+describe('配置视图空字段兜底', () => {
+  it('config_public 为空对象时补齐 server 与 agents 默认结构不崩溃', () => {
+    const cfg = toEditableConfig({
+      schema_version: 'sample_config_view.v1',
+      version: 1,
+      saved_revision: null,
+      runtime_revision: null,
+      config_public: {} as any,
+      credentials: {},
+    });
+    expect(cfg.server.port).toBe(18000);
+    expect(cfg.agents.ui_provider).toBeTruthy();
+    expect(cfg.providers).toEqual({});
+  });
+});
+
 describe('档案配额错误', () => {
   it.each([{ code: 'PROFILE_QUOTA_EXCEEDED' }, { detail: { code: 'PROFILE_QUOTA_EXCEEDED' } }, { error: { code: 'PROFILE_QUOTA_EXCEEDED' } }])('解析409配额响应 %j', body => {
     expect(profileQuotaMessage(409, body)).toBe(PROFILE_QUOTA_MESSAGE);

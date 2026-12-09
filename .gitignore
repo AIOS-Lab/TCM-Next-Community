@@ -23,6 +23,9 @@ yarn-error.log*
 data/local.db
 data/local.db-wal
 data/local.db-shm
+data/config/
+data/jobs/
+data/run/
 data/custom_kb/
 config/app_config.json
 config/app_config.local.json

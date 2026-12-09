@@ -93,7 +93,7 @@ export default function TabHealth({ config, onChange, savedConfig, runtimeRules 
               </span>
             </div>
             <div className="settings-detail-18">
-              端口: {config.server.port} · 版本: {config.version}
+              端口: {config.server?.port ?? 18000} · 版本: {config.version ?? '0.1.0'}
             </div>
             <div className="settings-label-sub">
               为分析流程提供计算与保存支持
