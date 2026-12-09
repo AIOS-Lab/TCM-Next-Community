@@ -71,17 +71,23 @@ def stage_prompt_pair(source: Path, managed_root: Path) -> Dict[str, str]:
     managed_root = Path(managed_root).resolve()
     if not source.is_dir():
         raise PairValidationError("候选镜像目录不存在")
-    bundle_path = source / "bundle.json"
-    try:
-        bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise PairValidationError("候选 bundle 不可读") from exc
-    if not isinstance(bundle, dict) or not isinstance(bundle.get("files"), dict):
-        raise PairValidationError("候选 bundle 结构非法")
-    refs = {str(spec.get("path") or "") for spec in bundle["files"].values() if isinstance(spec, dict)}
-    if "" in refs:
-        raise PairValidationError("候选 bundle 存在空路径")
-    relative_files = sorted(refs | {"bundle.json"})
+    declarative = (source / "manifest.json").is_file() and not (source / "bundle.json").is_file()
+    if declarative:
+        snapshot = load_bundle(prompts_dir=source)
+        relative_files = sorted({"manifest.json"} | {ref.rel_path for ref in snapshot.templates.values()})
+        bundle = {"version": snapshot.version, "files": {"substrate": {"version": snapshot.template("substrate").version}}}
+    else:
+        bundle_path = source / "bundle.json"
+        try:
+            bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise PairValidationError("候选 bundle 不可读") from exc
+        if not isinstance(bundle, dict) or not isinstance(bundle.get("files"), dict):
+            raise PairValidationError("候选 bundle 结构非法")
+        refs = {str(spec.get("path") or "") for spec in bundle["files"].values() if isinstance(spec, dict)}
+        if "" in refs:
+            raise PairValidationError("候选 bundle 存在空路径")
+        relative_files = sorted(refs | {"bundle.json"})
     hashes = {}
     for relative in relative_files:
         path = _safe_file(source, relative)
@@ -122,12 +128,15 @@ def stage_prompt_pair(source: Path, managed_root: Path) -> Dict[str, str]:
 
 def load_prompt_pair(managed_root: Path, pair_id: str, config: AppConfig) -> PromptPair:
     pair = _verify_pair(Path(managed_root).resolve(), pair_id)
-    if pair.manifest["substrate_version"] != config.prompts.substrate_version:
+    if not (pair.files_dir / "manifest.json").is_file() and pair.manifest["substrate_version"] != config.prompts.substrate_version:
         raise PairValidationError("配对底座版本与目标配置不一致")
     bundle = load_bundle(prompts_dir=pair.files_dir, config=config)
     if bundle.version != pair.manifest["bundle_version"]:
         raise PairValidationError("配对 bundle 版本不一致")
-    references = {bundle.bundle_rel_path: bundle.bundle_sha256}
+    if not bundle.review_policy:
+        raise PairValidationError("配对审验策略为空")
+    bundle_path = "manifest.json" if (pair.files_dir / "manifest.json").is_file() else bundle.bundle_rel_path
+    references = {bundle_path: bundle.bundle_sha256}
     references.update((template.rel_path, template.sha256) for template in bundle.templates.values())
     if references != pair.manifest["files"]:
         raise PairValidationError("配对引用与已验证文件清单不一致")

@@ -88,3 +88,37 @@ def test_server_defaults_and_data_dir(tmp_path, monkeypatch):
     assert not browser.called
     import os
     assert os.environ['TCM_COMMUNITY_DATA_DIR'] == str(tmp_path.resolve())
+
+
+def test_fresh_data_dir_system_bootstrap(tmp_path, monkeypatch):
+    from app.main import app
+    from app.api import endpoints
+    from app.core.config_generation_engine import ConfigGenerationEngine
+    from app.storage.sqlite_db import reset_default_db, get_default_db
+
+    monkeypatch.setenv('TCM_COMMUNITY_DATA_DIR', str(tmp_path))
+    engine = ConfigGenerationEngine()
+    assert engine.root_dir == tmp_path / 'config'
+    monkeypatch.setattr(endpoints, 'config_generation_engine', engine)
+    previous_db = get_default_db()
+    reset_default_db(tmp_path / 'local.db')
+    try:
+        with TestClient(app) as client:
+            response = client.get('/api/v1/system/config')
+            assert response.status_code == 200, response.text
+            config = response.json()
+            assert config['runtime_revision'], config
+            assert not any(error['code'] == 'bootstrap_failed' for error in config['errors'])
+            assert config['active_prompt_pair_id']
+            response = client.get('/api/v1/system/health')
+            assert response.status_code == 200, response.text
+            assert response.json()['startup_mode'] != 'repair'
+            assert response.json()['repair_reasons'] == []
+            response = client.get('/api/v1/system/setup')
+            assert response.status_code == 200, response.text
+            assert response.json()['repair_reasons'] == []
+        restored = ConfigGenerationEngine()
+        assert restored.get_config_view()['runtime_revision'] == config['runtime_revision']
+        assert restored.get_config_view()['startup_mode'] == 'normal'
+    finally:
+        reset_default_db(previous_db.db_path)

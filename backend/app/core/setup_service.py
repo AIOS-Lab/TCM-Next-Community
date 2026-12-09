@@ -158,6 +158,9 @@ class SetupService:
 
         # 收集组件异常原因
         for name, info in comps.items():
+            # Missing provider credentials are an initial setup step.
+            if name == "providers" and info.get("status") == "missing":
+                continue
             if info.get("status") not in ("ready", "optional"):
                 code = info.get("reason_code") or f"{name}_{info.get('status')}"
                 if code not in repair_reasons:

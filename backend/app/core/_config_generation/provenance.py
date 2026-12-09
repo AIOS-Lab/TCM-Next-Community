@@ -1,7 +1,6 @@
 """Configuration generation provenance operations."""
 
 import copy
-import hashlib
 import uuid
 from typing import Any, Dict, Tuple
 from app.core.config_manager import PROJECT_ROOT
@@ -52,20 +51,14 @@ class ProvenanceMixin:
         try:
             from app.core.prompt_bundle import load_bundle
 
-            bundle_id = load_bundle().id
+            bundle = load_bundle()
         except Exception as exc:  # noqa: BLE001
             raise ConfigGenerationError(f"Prompt 模板包不可用，拒绝发布运行代: {exc}",
                                         "prompt_bundle_unavailable", 503) from exc
 
-        policy_path = self._config_file_default.parent / "prompts" / "review-policy.json"
-        if not policy_path.exists():
-            raise ConfigGenerationError(f"审验策略文件缺失: {policy_path}",
-                                        "review_policy_unavailable", 503)
-        policy_sha = hashlib.sha256(policy_path.read_bytes()).hexdigest()
-
         return {
-            "prompt_bundle_id": bundle_id,
-            "review_policy_sha256": policy_sha,
+            "prompt_bundle_id": bundle.id,
+            "review_policy_sha256": bundle.template("review_policy").sha256,
             "knowledge_config_revision": self._knowledge_revision(),
         }
 

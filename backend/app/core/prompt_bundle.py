@@ -374,11 +374,11 @@ class PromptPackLoader:
         self.active_pack = active_pack if active_pack is not None else (
             _pack_setting(config, "active_pack") or "community-standard")
 
-    def load(self) -> PromptBundleSnapshot:
+    def load(self, *, base_dir: Optional[Path] = None) -> PromptBundleSnapshot:
         from types import MappingProxyType
         if not isinstance(self.active_pack, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", self.active_pack):
             raise PromptBundleError("active_pack 必须是单个合法包名", field="prompts.active_pack")
-        base = _resolve_within(self.packs_dir, self.active_pack)
+        base = base_dir if base_dir is not None else _resolve_within(self.packs_dir, self.active_pack)
 
         def read_text(rel: str) -> Tuple[bytes, str]:
             if not isinstance(rel, str) or not rel.strip():
@@ -500,7 +500,8 @@ def load_bundle(
         return _ACTIVE_PAIR.bundle
     if prompts_dir is not None and bundle_rel is None and not (base / BUNDLE_REL).is_file():
         if (base / "manifest.json").is_file():
-            return PromptPackLoader(base.parent, base.name, config=config).load()
+            manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
+            return PromptPackLoader(base.parent, manifest.get("pack_id"), config=config).load(base_dir=base)
     if prompts_dir is None and bundle_rel is None:
         default_manifest = PROJECT_ROOT / "data/prompt_packs/community-standard/manifest.json"
         if (_pack_setting(config, "packs_dir") or _pack_setting(config, "active_pack")

@@ -22,6 +22,7 @@
   全部来自真实文件，缺失即视为运行清单不完整，不写占位值。
 """
 
+import os
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -44,7 +45,7 @@ class ConfigGenerationEngine(StorageMixin, ProvenanceMixin, StartupMixin, Comman
         runtime_applier: Optional[Callable[[Dict[str, Any]], Any]] = None,
         prompt_pair_applier: Optional[Callable[[Any], None]] = None,
     ):
-        self.root_dir = root_dir or (PROJECT_ROOT / "data" / "config")
+        self.root_dir = root_dir or (Path(os.environ.get("TCM_COMMUNITY_DATA_DIR", PROJECT_ROOT / "data")) / "config")
         self.generations_dir = self.root_dir / "generations"
         self.manifests_dir = self.root_dir / "runtime-manifests"
         self.command_responses_dir = self.root_dir / "command-responses"

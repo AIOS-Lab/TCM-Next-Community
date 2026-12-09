@@ -60,6 +60,19 @@ class StartupMixin:
             pair = load_prompt_pair(self.root_dir, pair_id, config)
             raw_public["prompt_pair_id"] = pair_id
 
+        elif not (prompts_dir / "review-policy.json").is_file():
+            from pathlib import Path
+            from app.core.prompt_bundle import load_bundle
+            from app.core.prompt_pair import load_prompt_pair, stage_prompt_pair
+
+            config = config_manager.validate_raw_dict(raw_public, "prompt-pack-bootstrap")
+            bundle = load_bundle(config=config)
+            manifest_path = Path(bundle.bundle_rel_path)
+            if manifest_path.name == "manifest.json" and manifest_path.is_file():
+                pair_id = stage_prompt_pair(manifest_path.parent, self.root_dir)["pair_id"]
+                pair = load_prompt_pair(self.root_dir, pair_id, config)
+                raw_public["prompt_pair_id"] = pair_id
+
         public_config, credentials = self._split_credentials(raw_public)
         rev = self._create_generation_files(
             public_config=public_config,

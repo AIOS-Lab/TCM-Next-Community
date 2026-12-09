@@ -158,6 +158,7 @@ class ViewsMixin:
             "schema_version": "sample_health.v1",
             "server_instance_id": server_instance_id,
             "startup_mode": self._startup_mode,
+            "repair_reasons": [item["code"] for item in self._startup_errors],
             "checked_at": int(time.time() * 1000),
             "components": components,
             "saved_revision": self.get_saved_revision(),
