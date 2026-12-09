@@ -1,0 +1,94 @@
+/* =============================================================================
+   R3-5 右栏就地双模式
+   ========================================================================== */
+
+/* 右栏分段切换：处方结论 / 研析对话（未推演时研析项置灰） */
+.seg-panel { display: flex; align-items: center; gap: 2px; padding: 2px;
+  background: var(--bg-sunken); border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md); }
+.seg-panel-item { display: inline-flex; align-items: center; gap: var(--s-2);
+  height: 24px; padding: 0 var(--s-4); border: 1px solid transparent; background: transparent;
+  color: var(--text-secondary); font-size: var(--fs-12); font-family: inherit;
+  border-radius: calc(var(--r-md) - 2px); cursor: pointer;
+  transition: background var(--t), color var(--t); }
+.seg-panel-item:hover:not(:disabled) { color: var(--text); }
+.seg-panel-item.on { background: var(--surface); color: var(--text); border-color: var(--border); box-shadow: var(--rim-strong), var(--shadow-sm); }
+.seg-panel-item:disabled { opacity: .45; cursor: not-allowed; }
+
+/* 研析面板：范围说明层用语境底板（语义色第 1 层），提问气泡用用户主动选择色（第 2 层） */
+.consult-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.consult-head { display: flex; align-items: center; gap: var(--s-3); flex: none;
+  padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--border-subtle); }
+.consult-head .t-label { display: flex; align-items: center; gap: var(--s-2); }
+.consult-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s-5);
+  display: flex; flex-direction: column; gap: var(--s-5); }
+.consult-scope { font-size: var(--fs-11); line-height: 1.6; color: var(--text-muted);
+  background: var(--context-bg); border: 1px solid var(--context-border);
+  border-radius: var(--r-md); padding: var(--s-3) var(--s-4); }
+.consult-msg { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.consult-who { font-size: var(--fs-11); color: var(--text-muted); }
+.consult-msg-agent .consult-who { color: var(--accent); }
+.consult-bubble { font-size: var(--fs-reading); line-height: 1.65; border-radius: var(--workbench-card-radius);
+  padding: var(--s-3) var(--s-4); white-space: pre-wrap; word-break: break-word; }
+.bubble-op { background: var(--accent-soft); border: 1px solid var(--accent-border);
+  box-shadow: var(--accent-glow-ring), var(--rim); color: var(--text); align-self: flex-end; max-width: 92%; }
+.bubble-ag { background: var(--surface) var(--bg-panel); border: 1px solid var(--border);
+  box-shadow: var(--shadow-card), var(--rim); color: var(--text); }
+.consult-refs { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.consult-ref { font-size: var(--fs-11); color: var(--text-muted);
+  border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 1px var(--s-2); }
+
+/* 现实约束承接条（2026-10-23 SPEC §4.2）：让操作者第一眼看到「我的限制被理解了」 */
+.consult-ack { display: flex; align-items: baseline; gap: var(--s-2); flex-wrap: wrap;
+  font-size: var(--fs-11); line-height: 1.6; color: var(--text-secondary);
+  background: var(--context-bg); border-left: 2px solid var(--accent);
+  border-radius: var(--r-sm); padding: var(--s-2) var(--s-3); }
+.consult-ack .ack-label { color: var(--accent); font-weight: 600; flex: none; }
+.consult-ack .ack-text { min-width: 0; }
+
+/* 剂型等效替代候选（同一治法换剂型，非另立新方） */
+.consult-options { display: flex; flex-direction: column; gap: var(--s-2); }
+.consult-options .opts-head { font-size: var(--fs-11); color: var(--text-muted);
+  letter-spacing: 0.02em; }
+.opt-card { display: flex; flex-direction: column; gap: 2px;
+  border: 1px solid var(--border-subtle); border-radius: var(--r-md);
+  background: var(--bg-panel-2); padding: var(--s-3) var(--s-4); }
+.opt-title { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.opt-rank { flex: none; width: 18px; height: 18px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--fs-11); font-variant-numeric: tabular-nums;
+  color: var(--bg-panel); background: var(--accent); }
+.opt-name { font-size: var(--fs-12); font-weight: 600; color: var(--text); }
+.opt-form { font-size: var(--fs-11); color: var(--text-muted);
+  border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 0 var(--s-2); }
+.opt-evi { margin-left: auto; font-size: var(--fs-11); padding: 0 var(--s-2);
+  border-radius: var(--r-sm); border: 1px solid var(--border-subtle); }
+.opt-evi.evi-kb_verified { color: var(--success); border-color: var(--success); }
+.opt-evi.evi-formula_derived { color: var(--accent); border-color: var(--accent-border); }
+.opt-evi.evi-unverified { color: var(--warning); border-color: var(--warning-border); }
+.opt-line { font-size: var(--fs-12); line-height: 1.6; color: var(--text-secondary); }
+.opt-line.opt-usage { font-variant-numeric: tabular-nums; }
+.opt-line.opt-overlap { color: var(--warning); }
+.opt-line.opt-avoid { color: var(--danger); }
+.consult-running { display: flex; align-items: center; gap: var(--s-2);
+  font-size: var(--fs-12); color: var(--text-muted); }
+.consult-foot { flex: none; border-top: 1px solid var(--border-subtle);
+  padding: var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); }
+.consult-composer { display: flex; align-items: flex-end; gap: var(--s-3); }
+.consult-composer textarea { flex: 1; min-width: 0; resize: none; font-family: inherit;
+  font-size: var(--fs-reading); line-height: 1.6; color: var(--text); background: var(--bg-input);
+  border: 1px solid var(--border); border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4); }
+
+.wb-secondary-drawer {
+  position: fixed;
+  max-height: calc(100vh - 70px);
+  max-width: calc(100vw - 12px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--workbench-card-radius);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+

@@ -1,0 +1,7 @@
+export type { Delivery, UIDraft, LocalFeedback, AnalysisBinding, AppliedAnalysisCandidate, AnalysisHandoffEvidence, LocalIntentGateOptions, LocalIntentGateResult, AnalysisOutcome, FeedbackCreateIntentV1, FeedbackOperationIntentV1, IsolatedFeedbackIntent, FeedbackWriteCapability, FeedbackOperationTransport, FeedbackCreateIntent } from './feedbackLocal/types';
+export { openFeedbackDb, listLocalFeedback, getFrozen, readStoredFeedbackCreateIntent } from './feedbackLocal/db';
+export { requireFeedbackWriteCapability, verifyFeedbackSourceRevision } from './feedbackLocal/validation';
+export { inspectLocalOperationIntents, inspectEncounterRecoveryIntents, isolatedFeedbackRecovery } from './feedbackLocal/intentGate';
+export { createLocalFeedback, saveDraft, stageMessage, saveMessageResponse, archiveMessage, markUncertain, saveSession, discardLocal, saveUiDraft, purgeFeedbackProfile } from './feedbackLocal/sessions';
+export { stageAnalysis, saveAnalysisOutcome, recoverAnalysisOutcome } from './feedbackLocal/analysisHandoff';
+export { updateIsolatedFeedbackIntent, stageFeedbackOperation, saveFeedbackOperationResponse, applyFeedbackOperation, runFeedbackOperation, recoverFeedbackOperation, stageStoredFeedbackCreateIntent, saveStoredFeedbackCreateResponse, applyStoredFeedbackCreate, FEEDBACK_CREATE_INTENT_KEY, saveFeedbackCreateIntent, getFeedbackCreateIntent, migrateLegacyCreateIntent, clearFeedbackCreateIntent } from './feedbackLocal/intents';

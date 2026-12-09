@@ -1,0 +1,166 @@
+/* 自由对话样式 (墨黛 Ink & DaiQing 设计系统 · 零 Emoji · 纯矢量 SVG) */
+
+.chatcore-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
+
+.chatcore-body {
+  display: grid;
+  grid-template-columns: var(--chatcore-rail-width) var(--chatcore-handle-width, 4px) minmax(var(--chatcore-center-width), 1fr) var(--chatcore-splitter-width, 4px) var(--chatcore-artifact-width);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+/* 顶部导航 */
+.chatcore-topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 0 var(--s-4);
+  height: var(--topbar-h);
+  min-width: 0;
+  background: var(--bg-panel);
+  box-shadow: var(--rim);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.chatcore-topbar > * {
+  flex-shrink: 0;
+}
+
+.chatcore-topbar-title {
+  font-family: var(--font-sans);
+  letter-spacing: var(--ls-normal);
+  font-weight: 700;
+  font-size: var(--fs-14);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+
+.chatcore-topbar-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 窄屏顶栏收敛：保留导航、设置与返回，不允许多组信息挤压重叠 */
+@media (max-width: 1100px) {
+  .chatcore-topbar-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .chatcore-topbar {
+    gap: var(--s-2);
+    padding: 0 var(--s-2);
+  }
+
+  .chatcore-topbar-title {
+    flex: 1 1 auto;
+    font-size: var(--fs-13);
+  }
+
+  .chatcore-font-scale,
+  .chatcore-copy-id,
+  .chatcore-theme-toggle,
+  [data-testid='active-session-title'] {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .chatcore-topbar-title span {
+    max-width: 96px;
+  }
+
+  .chatcore-back-workbench span {
+    display: none;
+  }
+
+  .chatcore-back-workbench {
+    padding: 4px 7px !important;
+  }
+}
+
+.chatcore-topbar-badge {
+  font-size: var(--fs-11);
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  border: 0.5px solid var(--accent-border);
+}
+
+.chatcore-font-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+}
+
+.chatcore-font-scale-button {
+  min-width: 25px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-11);
+  cursor: pointer;
+}
+
+.chatcore-font-scale-button:hover,
+.chatcore-font-scale-button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.chatcore-font-scale-button[aria-pressed="true"] {
+  box-shadow: var(--rim-strong), var(--shadow-sm);
+  border: 0.5px solid var(--border);
+  font-weight: 600;
+}
+
+.chatcore-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--r-sm);
+  border: 0.5px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--rim), var(--shadow-sm);
+  color: var(--text-secondary);
+  font-size: var(--fs-11);
+  cursor: pointer;
+  transition: transform var(--t), background var(--t), color var(--t), border-color var(--t);
+}
+
+.chatcore-theme-toggle:hover {
+  transform: translateY(-1px);
+  background: var(--surface-hover);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+

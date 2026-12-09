@@ -1,0 +1,79 @@
+{
+  "app_name": "TCM-Next Community",
+  "version": "0.1.0",
+  "edition": "community",
+  "server": {
+    "host": "127.0.0.1",
+    "port": 18000,
+    "auto_open_browser": true
+  },
+  "storage": {
+    "engine": "sqlite",
+    "data_dir": "./data",
+    "db_filename": "local.db"
+  },
+  "community": {
+    "max_profiles": 8
+  },
+  "knowledge": {
+    "demo_kb_dir": "data/demo_kb",
+    "custom_kb_dir": "data/custom_kb"
+  },
+  "prompts": {
+    "packs_dir": "data/prompt_packs",
+    "active_pack": "community-standard"
+  },
+  "agents": {
+    "mode": "provider",
+    "ui_provider": "openai_compatible",
+    "reasoning_provider": "openai_compatible",
+    "review_provider": "openai_compatible",
+    "max_retries": 2,
+    "routes": {
+      "intake": {
+        "provider_id": "openai_compatible",
+        "model_id": "default_chat",
+        "timeout_ms": 60000
+      },
+      "reasoning": {
+        "provider_id": "openai_compatible",
+        "model_id": "default_reasoner",
+        "timeout_ms": 60000
+      },
+      "review": {
+        "provider_id": "openai_compatible",
+        "model_id": "default_chat",
+        "timeout_ms": 60000
+      }
+    }
+  },
+  "providers": {
+    "openai_compatible": {
+      "api_base": "https://api.openai.com/v1",
+      "api_key": "YOUR_API_KEY_HERE",
+      "model_chat": "gpt-4o-mini",
+      "model_reasoner": "gpt-4o",
+      "models": {
+        "default_chat": {
+          "name": "gpt-4o-mini"
+        },
+        "default_reasoner": {
+          "name": "gpt-4o"
+        }
+      }
+    }
+  },
+  "weights_and_measures": {
+    "liang_to_gram": 15.0,
+    "qian_to_gram": 3.0,
+    "standard": "shanghan_lun_han_dynasty"
+  },
+  "engineering_thresholds": {
+    "sse_backoff_initial_ms": 1000,
+    "sse_backoff_max_ms": 10000,
+    "event_cache_capacity": 100,
+    "provider_request_timeout_ms": 60000,
+    "free_dialogue_provider_timeout_ms": 60000,
+    "intake_supplement_timeout_ms": 30000
+  }
+}

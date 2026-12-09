@@ -1,0 +1,242 @@
+/* 中栏：对话消息流 */
+.chatcore-center-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  position: relative;
+  overflow: hidden;
+}
+
+.chatcore-message-stream {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--s-6) clamp(var(--s-4), 3vw, var(--s-8));
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.chatcore-msg-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.chatcore-msg-row.operator {
+  align-items: flex-end;
+}
+
+.chatcore-msg-row.assistant {
+  align-items: flex-start;
+}
+
+.chatcore-msg-bubble {
+  max-width: min(92%, 960px);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  font-size: var(--fs-reading);
+  line-height: 1.65;
+  word-break: break-word;
+}
+
+.chatcore-msg-bubble.operator {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--text);
+  box-shadow: var(--accent-glow-ring), var(--rim);
+  border-bottom-right-radius: var(--r-xs);
+}
+
+.chatcore-msg-bubble.assistant {
+  background: var(--surface) var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--workbench-card-radius);
+  box-shadow: var(--shadow-card), var(--rim);
+  color: var(--text);
+}
+
+.chatcore-plain-content {
+  white-space: pre-wrap;
+}
+
+.chatcore-markdown {
+  font-size: var(--fs-reading);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.chatcore-markdown > :first-child { margin-top: 0; }
+.chatcore-markdown > :last-child { margin-bottom: 0; }
+.chatcore-markdown h1,
+.chatcore-markdown h2,
+.chatcore-markdown h3,
+.chatcore-markdown h4 {
+  margin: var(--s-5) 0 var(--s-3);
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.chatcore-markdown h1 { font-size: var(--fs-20); }
+.chatcore-markdown h2 { font-size: var(--fs-16); }
+.chatcore-markdown h3 { font-size: var(--fs-15); }
+.chatcore-markdown h4 { font-size: var(--fs-14); }
+.chatcore-markdown p { margin: 0 0 var(--s-4); }
+.chatcore-markdown ul,
+.chatcore-markdown ol { margin: 0 0 var(--s-4); padding-left: var(--s-6); }
+.chatcore-markdown li + li { margin-top: var(--s-1); }
+.chatcore-markdown strong { color: var(--gold); font-weight: 700; }
+
+/* 中医药学实体分级着色（方剂名、药物名、典籍原文、核心病机） */
+.tcm-entity-formula {
+  color: var(--tcm-formula);
+  background-color: var(--tcm-formula-bg);
+  border: 0.5px solid var(--tcm-formula-bd);
+  padding: 1px 5px;
+  margin: 0 1.5px;
+  border-radius: var(--r-xs);
+  font-weight: 600;
+  display: inline-block;
+  line-height: 1.35;
+  vertical-align: baseline;
+}
+
+.tcm-entity-herb {
+  color: var(--tcm-herb);
+  font-weight: 600;
+  margin: 0 1px;
+}
+
+.tcm-entity-classic {
+  color: var(--info);
+  font-family: var(--font-serif);
+  font-weight: 600;
+}
+
+/* 当 strong 内包裹了方剂或药味实体时，保持专有色相不被病机金色覆盖 */
+.chatcore-markdown strong .tcm-entity-formula {
+  color: var(--tcm-formula);
+}
+
+.chatcore-markdown strong .tcm-entity-herb {
+  color: var(--success);
+}
+.chatcore-markdown blockquote {
+  margin: var(--s-4) 0;
+  padding: var(--s-2) var(--s-4);
+  border-left: 3px solid var(--accent);
+  background: var(--bg-panel-2);
+  color: var(--text-secondary);
+}
+.chatcore-markdown pre {
+  overflow-x: auto;
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+}
+.chatcore-markdown code {
+  font-family: var(--font-mono);
+  font-size: .92em;
+}
+.chatcore-markdown-table-wrap {
+  max-width: 100%;
+  margin: var(--s-4) 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.chatcore-markdown table { width: max-content; min-width: 100%; border-collapse: collapse; }
+.chatcore-markdown th,
+.chatcore-markdown td { padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--border-subtle); text-align: left; }
+.chatcore-markdown th { background: var(--bg-sunken); color: var(--text); }
+.chatcore-markdown-image-block {
+  display: inline-block;
+  padding: var(--s-1) var(--s-2);
+  border: 1px dashed var(--border);
+  color: var(--text-muted);
+}
+
+.chatcore-chart {
+  margin: var(--s-4) 0;
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-panel-2);
+}
+.chatcore-chart-title { margin-bottom: var(--s-2); font-weight: 700; color: var(--text); }
+.chatcore-chart-svg { display: block; width: 100%; height: auto; min-height: 180px; }
+.chatcore-chart-axis { stroke: var(--border-strong); stroke-width: 1; }
+.chatcore-chart-bar { fill: var(--accent); }
+.chatcore-chart-label,
+.chatcore-chart-value { fill: var(--text-secondary); font-size: var(--fs-11); }
+.chatcore-chart-source { margin-top: var(--s-2); color: var(--text-muted); font-size: var(--fs-11); }
+.chatcore-chart-table-wrap { margin-top: var(--s-2); overflow-x: auto; }
+.chatcore-chart-table { width: 100%; border-collapse: collapse; font-size: var(--fs-11); }
+.chatcore-chart-table th,
+.chatcore-chart-table td { padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--border-subtle); text-align: left; }
+.chatcore-chart-table th { color: var(--text); background: var(--bg-sunken); }
+.chatcore-chart-fallback { margin: var(--s-3) 0; padding: var(--s-3); border: 1px dashed var(--warning-border); border-radius: var(--r-sm); color: var(--warning); background: var(--warning-soft); }
+
+
+.chatcore-msg-bubble.pending {
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.chatcore-msg-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-11);
+  color: var(--text-muted);
+}
+
+.chatcore-message-recovery {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--r-sm);
+  color: var(--danger);
+  font-size: var(--fs-11);
+  flex-wrap: wrap;
+}
+
+.chatcore-message-recovery button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  background: var(--bg-panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.chatcore-msg-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin-top: var(--s-2);
+  padding-top: var(--s-2);
+  border-top: 1px dashed var(--border);
+}
+
+.chatcore-ref-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  background-color: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  font-size: var(--fs-11);
+  color: var(--text-secondary);
+}
+

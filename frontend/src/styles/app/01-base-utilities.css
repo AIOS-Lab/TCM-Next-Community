@@ -1,0 +1,76 @@
+/* =============================================================================
+   TCM-Next · 工作台应用布局补充样式
+   仅引用 design-tokens.css 的 CSS 变量；不硬编码任何色值（#fff/#000 除外）。
+   顶栏/状态栏尺寸沿用 design-tokens.css 的 --topbar-h / --statusbar-h 等 Token。
+   工作台栅格列不在此声明：展开态为像素三栏、折叠态为 fr 权重双栏，
+   一律由 Workbench.tsx 按 store 布局状态构建（左栏宽度唯一真源为 store.railWidth）。
+   ========================================================================== */
+
+/* 四诊结构化选项：单选选中态（复用 chip 形态，引用 accent Token） */
+.chip.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+/* 阶段导航分段控件 */
+.seg-stage > button { padding: 0 var(--s-5); }
+
+/* 二级入口抽屉内容列表 */
+.drawer-body { padding: var(--s-2) var(--s-3) var(--s-5); }
+
+/* 工作流徽标 */
+.wf-badge { font-family: var(--font-mono); font-size: var(--fs-11); }
+
+/* 连接状态点：重连中（琥珀）/ 中断（朱砂） */
+.sb-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.sb-dot.live { background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); }
+.sb-dot.warn { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); }
+.sb-dot.stop { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+
+/* 思考流占位（真实 SSE thinking_token 实时呈现） */
+.thinking { font-size: var(--fs-12); color: var(--text-secondary); line-height: 1.6; }
+.thinking .t { color: var(--text-muted); }
+
+/* 提交态遮罩说明 */
+.running-note { display: flex; align-items: center; gap: var(--s-2);
+  font-size: var(--fs-12); color: var(--text-muted); }
+
+/* 事实确认区：已确认事实行 */
+.fact-row { display: flex; align-items: baseline; gap: var(--s-3);
+  padding: var(--s-2) 0; font-size: var(--fs-12); }
+.fact-row + .fact-row { border-top: 1px solid var(--border-subtle); }
+.fact-key { color: var(--text-muted); font-family: var(--font-mono); flex: none; }
+.fact-val { color: var(--text); }
+.fact-tag { margin-left: auto; font-size: var(--fs-11); }
+.fact-tag.unknown { color: var(--warning); }
+.fact-tag.conflict { color: var(--danger); }
+.fact-tag.denied { color: var(--text-muted); }
+
+/* 低置信度知情确认勾选项 */
+.ack-row { display: flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-3) var(--s-4); margin-top: var(--s-4);
+  border: 1px solid var(--warning-border); background: var(--warning-soft);
+  border-radius: var(--r-md); font-size: var(--fs-12); color: var(--text-secondary); }
+.ack-row input { width: 15px; height: 15px; accent-color: var(--accent); }
+
+/* 通用内容留白 */
+.col-stack { padding: var(--s-6) var(--s-7); max-width: 820px; }
+
+/* 空态提示（真实状态，不编造） */
+.empty-hint { color: var(--text-muted); font-size: var(--fs-12); padding: var(--s-4) 0; }
+
+/* 硬拦截时右栏结论区整体隐藏由组件控制；此处统一告警条已在 tokens 中 */
+.hardstop-banner { margin-bottom: var(--s-4); }
+
+/* 顶部档案胶囊行内图标对齐 */
+.rail-top { padding: var(--s-4); }
+
+/* 新建接诊输入行 */
+.new-ep { display: flex; gap: var(--s-2); padding: 0 var(--s-4) var(--s-3); }
+.new-ep .input { flex: 1; }
+
+/* 装配中旋转指示（UI Agent 装配态真实反馈，非装饰动画） */
+.spin { animation: wb-spin 900ms linear infinite; }
+@keyframes wb-spin { to { transform: rotate(360deg); } }
+
