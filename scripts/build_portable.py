@@ -51,6 +51,13 @@ def main(argv=None):
             command.extend(['--hidden-import', name])
             if name != 'sqlite3':
                 command.extend(['--collect-submodules', name])
+        for path in sorted((ROOT / 'backend/app').rglob('*.py')):
+            if '__pycache__' in path.parts or path.name.startswith('test_'):
+                continue
+            parts = path.relative_to(ROOT / 'backend').with_suffix('').parts
+            if parts[-1] == '__init__':
+                parts = parts[:-1]
+            command.append('--hidden-import=' + '.'.join(parts))
         command.append(str(ROOT / 'backend/run_server.py'))
         run(command)
         staged = work / package.name

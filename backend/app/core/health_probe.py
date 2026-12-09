@@ -49,23 +49,18 @@ def _file_component(path: Path) -> Dict[str, Any]:
 
 
 def _probe_fts() -> Dict[str, Any]:
-    from app.chatcore.evidence import DEFAULT_FTS_DB_PATH
-
-    path = Path(DEFAULT_FTS_DB_PATH)
-    if not path.exists():
-        return _component("missing", REASON_ASSET_MISSING, ACTION_RELOAD_ASSETS)
     try:
-        conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=2.0)
-        try:
-            row = conn.execute(
-                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-            ).fetchone()
-        finally:
-            conn.close()
-    except sqlite3.Error:
+        from app.storage.knowledge_engine import knowledge_engine
+
+        path = knowledge_engine.demo_kb_dir / "classics_shanghan_jingui.jsonl"
+        asset = _file_component(path)
+        if asset["status"] != "ready":
+            return asset
+        result = knowledge_engine.search_classics("伤寒 金匮", limit=1)
+        if result.status != "ok" or not result.items:
+            return _component("unavailable", REASON_ASSET_MISSING, ACTION_RELOAD_ASSETS)
+    except Exception:  # 初始化或检索失败时如实报告知识底座不可用
         return _component("failed", REASON_ASSET_MISSING, ACTION_RELOAD_ASSETS)
-    if not row or int(row[0]) == 0:
-        return _component("unavailable", REASON_ASSET_MISSING, ACTION_RELOAD_ASSETS)
     return _component("ready")
 
 
@@ -124,7 +119,7 @@ def probe_components() -> Dict[str, Dict[str, Any]]:
         "ov_ready": storage_ready,
         "fts": _probe_fts(),
         "formula": _file_component(Path(FORMULA_PATH)),
-        "cpm": _file_component(Path(DEFAULT_CPM_PATH)),
+        "cpm": _file_component(Path(DEFAULT_CPM_PATH)) if Path(DEFAULT_CPM_PATH).exists() else _component("optional"),
         "safety": _safety_component(),
         "providers": providers_component,
         "business": _component("ready") if storage["ready"] else _component(
