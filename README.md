@@ -78,14 +78,19 @@
 
 ### 方式一：Windows 安装版（推荐新手）
 
-1. 从 [官网下载页](https://tcm.prismos.org/) 或 [GitHub Releases](https://github.com/AIOS-Lab/TCM-Next-Community/releases) 下载 **`TCM-Next-Community-v0.1.0-win64-setup.exe`**；
+1. 下载 **`TCM-Next-Community-v0.1.0-win64-setup.exe`**（35.0 MB）：
+   - **国内高速网盘（蓝奏云）**：[点击下载安装版](https://prismos.lanzoub.com/iZmOP4ja8jbc)（提取码：`tcm`）
+   - **官网下载页 / R2 直链**：[https://tcm.prismos.org/dl](https://tcm.prismos.org/dl)
+   - **GitHub Releases**：[https://github.com/AIOS-Lab/TCM-Next-Community/releases](https://github.com/AIOS-Lab/TCM-Next-Community/releases)
 2. 双击安装（采用当前用户目录安装，无需管理员权限；若 Windows SmartScreen 弹出未签名提示，点「更多信息」→「仍要运行」即可）；
 3. 安装完成自动创建桌面图标与开始菜单入口，您的健康档案独立存放在 `%LOCALAPPDATA%\TCM-Next-Community\data`，后续升级重装不会丢失；
-4. 点击桌面「TCM-Next 社区版」图标启动，浏览器将自动打开 `http://127.0.0.1:18000`。
+4. 点击桌面「TCM-Next 社区版」图标启动，将以**独立桌面应用窗口**运行，关闭窗口自动退出后台进程。
 
 ### 方式二：Windows 绿色免安装包（ZIP）
 
-1. 下载 **`TCM-Next-Community-v0.1.0-win64.zip`** 并解压至任意可写目录；
+1. 下载 **`TCM-Next-Community-v0.1.0-win64.zip`**（45.9 MB）并解压至任意可写目录：
+   - **国内高速网盘（蓝奏云）**：[点击下载便携版](https://prismos.lanzoub.com/iBh8w4ja8qqj)（提取码：`tcm`）
+   - **官网下载页 / GitHub Releases**：[https://tcm.prismos.org/dl](https://tcm.prismos.org/dl) · [GitHub Releases](https://github.com/AIOS-Lab/TCM-Next-Community/releases)
 2. 双击 `start_portable.bat`，浏览器自动打开本地工作台（`http://127.0.0.1:18000`），全部数据保存在解压目录同级 `./data/local.db`。
 
 ### 🤖 零基础代装：复制指令给本地 AI Agent 自动完成安装
