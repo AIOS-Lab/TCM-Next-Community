@@ -1,4 +1,13 @@
-# 新增规范化依赖清单，不是全部后端依赖；仅安装本文件不足以运行项目。
-rfc8785==0.1.4
+# Backend runtime dependencies (Python >= 3.10).
+# Pin direct dependencies to verified versions for reproducible installations.
+# Test-only: pytest, jsonschema. Packaging-only: PyInstaller.
 astronomy-engine==2.1.19
+fastapi==0.136.1
+httpx==0.28.1
+pydantic==2.13.4
+rfc8785==0.1.4
+starlette==1.0.0
+# Windows has no system IANA database; tzlocal uses zoneinfo internally.
+tzdata==2026.3; sys_platform == "win32"
 tzlocal==5.3.1
+uvicorn==0.46.0
