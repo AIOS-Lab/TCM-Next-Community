@@ -4,7 +4,7 @@ import { operatorMessage } from '../../lib/operatorMessage';
 import { APPETITE, BODY, BREATH, CHILLS, DYNAMIC_SUPPLEMENT_SLOTS, ENERGY, LIMBS, MALE_VITALITY, MENSES, PULSE_KEY, SLEEP, STOOL, SWEAT, THIRST, TONGUE_FIELDS, URINE, VOICE, fieldFor, statusForValue } from '../../features/workbench/factCatalog';
 import type { SupplementRound, WorkbenchSnapshotSource, WorkbenchState } from '../types';
 import { defaultProfileInput } from '../projections/snapshots';
-import { closeSupplement, newUuid, supplementFactVersion, upsertCaptureFact } from '../projections/intake';
+import { closeSupplement, isPlaceholderProfileIdentity, newUuid, supplementFactVersion, upsertCaptureFact } from '../projections/intake';
 import type { StateCreator } from 'zustand';
 import { captureAsyncScope, isCurrentScope } from '../runtime/asyncScope';
 
@@ -31,6 +31,42 @@ function updateSupplementAfterInput(s: WorkbenchState, patch: Partial<WorkbenchS
   };
 }
 
+
+function normalizePreflightProfileId(profileId: string | null | undefined, workflowId: string): string | null {
+  return profileId && !isPlaceholderProfileIdentity(profileId, workflowId) ? profileId : null;
+}
+
+export function buildPreflightPayload(
+  s: Pick<WorkbenchState, 'workflowId' | 'profileId' | 'safetyScreen' | 'quickSensations' | 'temporalOverride' | 'timeProcess' | 'chiefComplaint' | 'anchor' | 'profileInput'>,
+  profileIdOverride?: string | null,
+): PreflightRequest {
+  const rawProfileId = profileIdOverride !== undefined ? profileIdOverride : s.profileId;
+  const profileId = normalizePreflightProfileId(rawProfileId, s.workflowId);
+  return {
+    request_id: newUuid(),
+    encounter_id: s.workflowId,
+    profile_id: profileId,
+    intake: {
+      safety_screen: s.safetyScreen,
+      ...(s.quickSensations ? { quick_sensations: s.quickSensations } : {}),
+      ...(s.temporalOverride ? { temporal_override: s.temporalOverride } : {}),
+      ...(s.timeProcess ? { time_process: s.timeProcess } : {}),
+      chief_complaint: s.chiefComplaint,
+      menu_ids: s.anchor ? (s.anchor.groupId && s.anchor.groupId !== s.anchor.diseaseId ? [s.anchor.groupId, s.anchor.diseaseId] : [s.anchor.diseaseId]) : [],
+      profile_context: {
+        gender: s.profileInput.gender,
+        age: s.profileInput.age,
+        chronic_diseases: s.profileInput.chronicDiseases,
+        allergies: s.profileInput.allergies,
+        surgery_history: s.profileInput.surgeryHistory,
+        surgery_detail: s.profileInput.surgeryDetail ?? '',
+        menstrual_status: ['yes', 'no', 'unknown'].includes(s.profileInput.menstrualStatus ?? '') ? s.profileInput.menstrualStatus : null,
+        ...(s.profileInput.pregnancyStatus ? { pregnancy_status: s.profileInput.pregnancyStatus } : {}),
+        ...(s.profileInput.lactationStatus ? { lactation_status: s.profileInput.lactationStatus } : {}),
+      },
+    },
+  };
+}
 
 export const createIntakeSlice = ((set, get) => ({
   step: 1,
@@ -340,29 +376,7 @@ export const createIntakeSlice = ((set, get) => ({
     if (s.assemblyState === 'assembling') return { request_id: '', status: 'blocked', reason: '正在准备四诊采集' };
     set({ assemblyState: 'assembling', assemblyError: null });
     const requestScope = captureAsyncScope();
-    const request: PreflightRequest = {
-      request_id: newUuid(), encounter_id: s.workflowId,
-      profile_id: s.profileId,
-      intake: {
-        safety_screen: s.safetyScreen,
-        ...(s.quickSensations ? { quick_sensations: s.quickSensations } : {}),
-        ...(s.temporalOverride ? { temporal_override: s.temporalOverride } : {}),
-        ...(s.timeProcess ? { time_process: s.timeProcess } : {}),
-        chief_complaint: s.chiefComplaint,
-        menu_ids: s.anchor ? (s.anchor.groupId && s.anchor.groupId !== s.anchor.diseaseId ? [s.anchor.groupId, s.anchor.diseaseId] : [s.anchor.diseaseId]) : [],
-        profile_context: {
-          gender: s.profileInput.gender,
-          age: s.profileInput.age,
-          chronic_diseases: s.profileInput.chronicDiseases,
-          allergies: s.profileInput.allergies,
-          surgery_history: s.profileInput.surgeryHistory,
-          surgery_detail: s.profileInput.surgeryDetail ?? '',
-          menstrual_status: ['yes', 'no', 'unknown'].includes(s.profileInput.menstrualStatus ?? '') ? s.profileInput.menstrualStatus : null,
-          ...(s.profileInput.pregnancyStatus ? { pregnancy_status: s.profileInput.pregnancyStatus } : {}),
-          ...(s.profileInput.lactationStatus ? { lactation_status: s.profileInput.lactationStatus } : {}),
-        },
-      },
-    };
+    const request: PreflightRequest = buildPreflightPayload(s);
     try {
       const { status, body } = await postPreflight(request);
       const current = get();
@@ -413,20 +427,45 @@ export const createIntakeSlice = ((set, get) => ({
     const requestedTargetKeys = DYNAMIC_SUPPLEMENT_SLOTS.filter(key => !s.supplementExcluded.has(key)
       && !s.captureCurrent.some(fact => fact.key === key) && !s.confirmedFacts[key]);
     set({ supplementRound: round, supplementState: 'pending', supplementError: null, supplementQuestions: [] });
+    let activeRound = round;
     const fail = (message = '补问未生成，可继续四诊') => {
-      if (!isCurrentSupplement(get(), round)) return;
+      if (!isCurrentSupplement(get(), activeRound)) return;
       set({ supplementRound: null, supplementState: 'failed', supplementError: message });
     };
     try {
-      const { status, body } = await postSupplement({
-        request_id: round.id, encounter_id: round.scope.workflowId, profile_id: round.scope.profileId,
-        intake_ref: round.intakeRef, input_revision: round.inputRevision,
+      const supplementProfileId = normalizePreflightProfileId(activeRound.scope.profileId, activeRound.scope.workflowId);
+      let { status, body } = await postSupplement({
+        request_id: activeRound.id, encounter_id: activeRound.scope.workflowId, profile_id: supplementProfileId,
+        intake_ref: activeRound.intakeRef, input_revision: activeRound.inputRevision,
         facts: s.captureCurrent, requested_target_keys: requestedTargetKeys,
       }, s.supplementDeadlineMs);
-      const current = get();
-      if (!isCurrentSupplement(current, round)) return;
-      if ((body?.request_id !== undefined && body.request_id !== round.id) ||
-          (body?.encounter_id !== undefined && body.encounter_id !== round.scope.workflowId)) {
+      let current = get();
+      if (!isCurrentSupplement(current, activeRound)) return;
+      if ((status >= 400 || body?.status === 'failed') && body?.code === 'stale_context') {
+        const refreshed = await postPreflight(buildPreflightPayload(current));
+        current = get();
+        if (!isCurrentSupplement(current, activeRound)) return;
+        if (refreshed.status < 400 && refreshed.body.status === 'allow' && refreshed.body.intake_ref) {
+          const nextRound: SupplementRound = {
+            ...activeRound,
+            id: newUuid(),
+            intakeRef: refreshed.body.intake_ref,
+          };
+          activeRound = nextRound;
+          set({ intakeRef: refreshed.body.intake_ref, supplementRound: nextRound });
+          const retried = await postSupplement({
+            request_id: activeRound.id, encounter_id: activeRound.scope.workflowId, profile_id: supplementProfileId,
+            intake_ref: activeRound.intakeRef, input_revision: activeRound.inputRevision,
+            facts: current.captureCurrent, requested_target_keys: requestedTargetKeys,
+          }, current.supplementDeadlineMs);
+          status = retried.status;
+          body = retried.body;
+          current = get();
+          if (!isCurrentSupplement(current, activeRound)) return;
+        }
+      }
+      if ((body?.request_id !== undefined && body.request_id !== activeRound.id) ||
+          (body?.encounter_id !== undefined && body.encounter_id !== activeRound.scope.workflowId)) {
         fail();
         return;
       }
@@ -436,8 +475,8 @@ export const createIntakeSlice = ((set, get) => ({
             : undefined);
         return;
       }
-      if (body?.status !== 'ok' || body.request_id !== round.id || body.encounter_id !== round.scope.workflowId
-        || body.input_revision !== round.inputRevision || !Array.isArray(body.questions)) {
+      if (body?.status !== 'ok' || body.request_id !== activeRound.id || body.encounter_id !== activeRound.scope.workflowId
+        || body.input_revision !== activeRound.inputRevision || !Array.isArray(body.questions)) {
         fail();
         return;
       }
@@ -450,7 +489,7 @@ export const createIntakeSlice = ((set, get) => ({
           || (q.answer_mode !== 'choice' && q.answer_mode !== 'text')) { fail(); return; }
         seen.add(q.target_key);
       }
-      const questions = body.questions.filter(question => validSupplementQuestion(current, round, question));
+      const questions = body.questions.filter(question => validSupplementQuestion(current, activeRound, question));
       const supplementState = questions.length ? 'success' : body.questions.length ? 'invalidated' : 'empty';
       set({ supplementState, supplementQuestions: questions });
     } catch {

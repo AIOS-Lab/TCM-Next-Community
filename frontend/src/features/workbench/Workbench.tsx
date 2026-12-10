@@ -1,5 +1,4 @@
-import { demoCase, useDemoOnboarding, exitDemo } from '../onboarding/demoCase';
-import DemoResultPanel from '../onboarding/DemoResultPanel';
+import { useDemoOnboarding } from '../onboarding/demoCase';
 import SpotlightTour from '../onboarding/SpotlightTour';
 import CloudNoticeBanner from '../onboarding/CloudNoticeBanner';
 import { operatorMessage } from '../../lib/operatorMessage';
@@ -25,6 +24,8 @@ import { useProfileRecordView } from './ProfileRecordView';
 //
 
 function LiveWorkbench() {
+  const demo = useDemoOnboarding();
+  const restoringTour = useRef(demo.tour);
   const workflowId = useWorkbenchStore((s) => s.workflowId);
   const recordSelection = useWorkbenchStore((s) => s.recordSelection);
   const recordView = useProfileRecordView(recordSelection);
@@ -33,7 +34,7 @@ function LiveWorkbench() {
   const deletionPending = useWorkbenchStore((s) => s.profileDeletionPending);
   const phase = useWorkbenchStore((s) => s.phase);
   const recordReadOnly = recordSelection !== null && phase === 'closed';
-  const streamActive = useWorkbenchStore(s => (s.profileId !== null || s.phase === 'running') && s.recordSelection === null);
+  const streamActive = useWorkbenchStore(s => !demo.tour && (s.profileId !== null || s.phase === 'running') && s.recordSelection === null);
   const railWidth = useWorkbenchStore((s) => s.railWidth);
   const artifactWidth = useWorkbenchStore((s) => s.artifactWidth);
   const artifactCollapsed = useWorkbenchStore(s => s.artifactCollapsed);
@@ -42,6 +43,7 @@ function LiveWorkbench() {
   const rightFocused = useWorkbenchStore(s => s.rightFocused) && resultPanel && !artifactCollapsed;
   const resultWidth = useWorkbenchStore(resultPanelWidth);
   useEffect(() => {
+    if (demo.tour || restoringTour.current) { restoringTour.current = demo.tour; return; }
     const state = useWorkbenchStore.getState();
     const pref = state.panelPreferences[panelGroup];
     const enteringReview = state.phase === 'idle' && (state.viewStep ?? state.step) === 3;
@@ -51,7 +53,7 @@ function LiveWorkbench() {
       artifactCollapsed: !resultPanel && (panelGroup === 'capture' || (!enteringReview && !pref.rightOpen)),
     });
     state.convergeLayout();
-  }, [panelGroup, resultPanel, recordSelection?.selectionId]);
+  }, [panelGroup, resultPanel, recordSelection?.selectionId, demo.tour]);
   const setRailWidth = useWorkbenchStore((s) => s.setRailWidth);
   const setArtifactWidth = useWorkbenchStore((s) => s.setArtifactWidth);
   const minCenter = useWorkbenchStore((s) => s.minCenterForStep());
@@ -102,14 +104,14 @@ function LiveWorkbench() {
   // 布局配置：唯一事实源为 config/clinical/genui-runtime.json（经后端下发）
   const { data: runtime } = useClinicalRuntime();
   useEffect(() => {
-    if (runtime?.layout) {
+    if (!demo.tour && runtime?.layout) {
       try {
         setLayoutConfig(toLayoutConfig(runtime));
       } catch {
         // 配置缺字段时保留兜底值，不做静默兜底为「无约束」
       }
     }
-  }, [runtime, setLayoutConfig]);
+  }, [runtime, setLayoutConfig, demo.tour]);
 
   // 2026-09-21 SPEC §4.5/§7.3 + P3 §3.4 链 B：刷新后本地快照处于待确认态时与后端草稿对账。
   // 顺序固定：纯读 inspect（零水合）→ 判定 → POST 前捕获 scope → 显式恢复 → A10 判定。
@@ -188,11 +190,11 @@ function LiveWorkbench() {
   // 只要当前没有按记录选择进入，就以快照为准，避免刷新后丢失在途分析。
   // 视口变化：由 store 按总宽约束自动收敛（SPEC §5.2.4）
   useEffect(() => {
-    const onResize = () => setViewportWidth(window.innerWidth);
+    const onResize = () => { if (!demo.tour) setViewportWidth(window.innerWidth); };
     onResize();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [setViewportWidth]);
+  }, [setViewportWidth, demo.tour]);
 
   const activeRunId = useWorkbenchStore(s => s.activeRun?.run_id);
   const profileId = useWorkbenchStore(s => s.profileId);
@@ -345,23 +347,24 @@ function LiveWorkbench() {
   return (
     <div className="app workbench-app">
       <Topbar />
+      <div className="workbench-middle">
       <CloudNoticeBanner />
-      <div
-        className="app-body workbench"
-        data-testid="workbench-grid"
-        data-result-panel={resultPanel || undefined}
-        data-right-focused={rightFocused || undefined}
-        style={{
-          display: 'grid',
-          gridTemplateColumns: gridTemplate,
-          position: 'relative',
-          height: '100%',
-          minHeight: 0,
-          // 三栏最小宽度不足时允许横滚，但主区域自身绝不纵向溢出到底栏。
-          overflowX: 'auto',
-          overflowY: 'hidden',
-        }}
-      >
+        <div
+          className="app-body workbench"
+          data-testid="workbench-grid"
+          data-result-panel={resultPanel || undefined}
+          data-right-focused={rightFocused || undefined}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: gridTemplate,
+            position: 'relative',
+            flex: 1,
+            minHeight: 0,
+            // 三栏最小宽度不足时允许横滚，但主区域自身绝不纵向溢出到底栏。
+            overflowX: 'auto',
+            overflowY: 'hidden',
+          }}
+        >
         <div data-tour-target="left-rail" style={{ minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}><RailLeft /></div>
 
         {/* 左 Splitter 手柄：折叠态下图标栏宽由配置固定，拖拽无意义故禁用（不做虚假可拖） */}
@@ -411,23 +414,14 @@ function LiveWorkbench() {
 
         <div data-tour-target="right-results" style={{ minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}><RightSide /></div>
       </div>
+      </div>
 
       <Statusbar />
+      {demo.tour && <SpotlightTour key={demo.revision} />}
     </div>
   );
 }
 
 export default function Workbench() {
-  const demo = useDemoOnboarding();
-  if (!demo.active) return <LiveWorkbench />;
-  return <div className="app workbench-app">
-    <Topbar /><CloudNoticeBanner />
-    <aside className="tcm-demo-banner"><span>内置案例 · 离线只读演示，不占档案配额</span><button type="button" className="btn btn-sm" onClick={exitDemo}>退出演示，开始我的研析</button></aside>
-    <div className="tcm-demo-grid">
-      <aside data-tour-target="left-rail"><h2>健康档案与专科目录</h2><p>最多 8 份档案 · 演示不占配额</p><h3>经典方证研习</h3><p>{demoCase.title}</p><p>太阳病 · 经方研习</p></aside>
-      <main data-tour-target="center-intake"><h2>{demoCase.title}</h2><p>1 主诉 → 2 四诊 → 3 核对</p><label>主诉<textarea readOnly value={demoCase.chiefComplaint} /></label>{demoCase.observations.map(([label, value]) => <label key={label}>{label}<input readOnly value={value} /></label>)}<p>{demoCase.source}</p></main>
-      <div data-tour-target="right-results" style={{ padding: 0 }}><DemoResultPanel /></div>
-    </div>
-    {demo.tour && <SpotlightTour key={demo.revision} />}
-  </div>;
+  return <LiveWorkbench />;
 }

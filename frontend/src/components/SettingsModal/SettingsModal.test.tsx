@@ -125,7 +125,7 @@ describe('SettingsModal 组件契约与交互测试', () => {
 
   it('三页签独立切换并保留三席编辑的保存入口', async () => {
     render(<SettingsModal isOpen onClose={vi.fn()} />);
-    await screen.findByText('系统执行模式');
+    await screen.findByText('模型服务接入 (BYOK)');
     expect(screen.queryByText('三席独立任务绑定')).toBeNull();
     fireEvent.click(screen.getByText('三席协同策略'));
     expect(await screen.findByText('三席独立任务绑定')).toBeTruthy();
@@ -133,29 +133,30 @@ describe('SettingsModal 组件契约与交互测试', () => {
     expect(screen.getByLabelText('业务采集超时毫秒')).toHaveProperty('value', '60000');
     expect(screen.getByText('保存')).toBeTruthy();
     fireEvent.click(screen.getByText('知识库与提示词包'));
-    expect(await screen.findByText(/25 条《伤寒金匮》/)).toBeTruthy();
+    expect(await screen.findByText(/《伤寒论》/)).toBeTruthy();
     fireEvent.click(screen.getByText('手动检查更新'));
     await waitFor(() => expect(client.apiPost).toHaveBeenCalledWith('/system/cloud/refresh', {}, 10000));
     fireEvent.click(screen.getByText('AI 模型接入'));
-    expect(await screen.findByText('模型服务参数 (BYOK)')).toBeTruthy();
+    expect(await screen.findByText('模型服务接入 (BYOK)')).toBeTruthy();
   });
 
   it('目录无响应时静默使用内置平台，并回填接口与双模型', async () => {
     render(<SettingsModal isOpen onClose={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: /选用DeepSeek/ }));
     expect(screen.getByLabelText('服务接口地址 (API Base)')).toHaveProperty('value', 'https://api.deepseek.com/v1');
-    expect(screen.getByLabelText('对话模型名称 (Chat)')).toHaveProperty('value', 'deepseek-chat');
-    expect(screen.getByLabelText('深度思考模型名称 (Reasoner)')).toHaveProperty('value', 'deepseek-reasoner');
-    expect(screen.getAllByText('去注册').every(a => a.getAttribute('rel') === 'noopener noreferrer')).toBe(true);
+    expect(screen.getByLabelText('日常对话模型 (Chat)')).toHaveProperty('value', 'deepseek-chat');
+    expect(screen.getByLabelText('深度辨证模型 (Reasoner)')).toHaveProperty('value', 'deepseek-reasoner');
+    fireEvent.click(screen.getByText('挑选推荐平台领额度'));
+    expect(screen.getAllByRole('link', { name: /去注册/ }).every(a => a.getAttribute('rel') === 'noopener noreferrer')).toBe(true);
   });
 
   it('复制动态代配指令包且不含输入的密钥', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     render(<SettingsModal isOpen onClose={vi.fn()} />);
-    fireEvent.change(await screen.findByPlaceholderText('请输入供应商密钥凭据'), { target: { value: 'secret-only-local' } });
+    fireEvent.change(await screen.findByPlaceholderText(/API Key/), { target: { value: 'secret-only-local' } });
     fireEvent.click(screen.getByText('一键复制代配指令包'));
-    await screen.findByText('已复制');
+    await screen.findByText(/已复制/);
     const prompt = writeText.mock.calls[0][0];
     expect(prompt).toContain('config/app_config.json');
     expect(prompt).toContain('http://127.0.0.1:18000/api/v1/system/health');
@@ -168,10 +169,10 @@ describe('SettingsModal 组件契约与交互测试', () => {
     vi.mocked(client.apiGet).mockImplementation(path => Promise.resolve(path === '/system/config' ? mockConfigView : { client_id: 'local-random-id', cloud_enabled: true, telemetry_enabled: true }));
     const patch = vi.spyOn(client, 'apiPatch').mockResolvedValue({ telemetry_enabled: false });
     render(<SettingsModal isOpen onClose={vi.fn()} />);
-    fireEvent.click(screen.getByText('工作台偏好'));
+    fireEvent.click(screen.getByText('关于与免责'));
     await screen.findByText('local-random-id');
     fireEvent.click(screen.getByRole('switch', { name: '匿名安装与运行统计' }));
-    await screen.findByText('已关闭，点击开启');
+    await screen.findByText('已关闭');
     expect(patch).toHaveBeenCalledWith('/system/cloud/telemetry', { telemetry_enabled: false }, 10000);
   });
 
@@ -188,7 +189,7 @@ describe('SettingsModal 组件契约与交互测试', () => {
         : path === '/system/health' ? mockHealth : mockCapabilities,
     ));
     render(<SettingsModal isOpen onClose={vi.fn()} />);
-    fireEvent.click(await screen.findByText('AI 模型接入'));
+    fireEvent.click(await screen.findByText('诊断与支持'));
     expect(await screen.findByText(/已保存规则版本：saved-v2/)).toBeTruthy();
     expect(screen.getByText(/当前生效规则版本：runtime-v1/)).toBeTruthy();
   });
@@ -197,14 +198,13 @@ describe('SettingsModal 组件契约与交互测试', () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
     expect(screen.getByText('设置与支持')).toBeDefined();
     await waitFor(() => {
-      expect(screen.getByText('系统执行模式')).toBeDefined();
-      expect(screen.getByText('模型服务参数 (BYOK)')).toBeDefined();
+      expect(screen.getByText('模型服务接入 (BYOK)')).toBeDefined();
     });
   });
 
   it('提供八个清晰分区，普通偏好与诊断支持分离', async () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
-    await screen.findByText('系统执行模式');
+    await screen.findByText('模型服务接入 (BYOK)');
     for (const label of ['工作台偏好', '当前操作者', '数据与档案', 'AI 模型接入', '三席协同策略', '知识库与提示词包', '诊断与支持', '关于与免责']) {
       expect(screen.getByText(label)).toBeDefined();
     }
@@ -212,8 +212,8 @@ describe('SettingsModal 组件契约与交互测试', () => {
 
   it('支持切换至“AI 模型接入”并展示健康探针', async () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
-    await waitFor(() => screen.getByText('AI 模型接入'));
-    fireEvent.click(screen.getByText('AI 模型接入'));
+    await waitFor(() => screen.getByText('诊断与支持'));
+    fireEvent.click(screen.getByText('诊断与支持'));
 
     await waitFor(() => {
       expect(screen.getByText('核心独立常驻服务监控')).toBeDefined();
@@ -237,7 +237,7 @@ describe('SettingsModal 组件契约与交互测试', () => {
 
   it('工作台偏好复用既有主题、字号与布局能力', async () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
-    await screen.findByText('系统执行模式');
+    await screen.findByText('模型服务接入 (BYOK)');
     fireEvent.click(screen.getByText('工作台偏好'));
     expect(screen.getByText('界面主题')).toBeDefined();
     expect(screen.getByText('全局字号')).toBeDefined();
@@ -251,7 +251,7 @@ describe('SettingsModal 组件契约与交互测试', () => {
       return Promise.resolve({});
     });
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
-    await screen.findByText('系统执行模式');
+    await screen.findByText('模型服务接入 (BYOK)');
     fireEvent.click(screen.getByText('数据与档案'));
     expect(await screen.findByText('清理本机未完成分析')).toBeDefined();
     await screen.findByText('暂不可读');
@@ -340,7 +340,7 @@ describe('SettingsModal 组件契约与交互测试', () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
     await waitFor(() => screen.getByDisplayValue('https://api.example.com/v1'));
 
-    const keyInput = screen.getByPlaceholderText('请输入供应商密钥凭据');
+    const keyInput = screen.getByPlaceholderText(/API Key/);
     fireEvent.change(keyInput, { target: { value: 'sk-new-secret' } });
     fireEvent.click(screen.getByText('保存'));
 
@@ -375,17 +375,8 @@ describe('SettingsModal 组件契约与交互测试', () => {
     await waitFor(() => screen.getByText('关于与免责'));
     fireEvent.click(screen.getByText('关于与免责'));
 
-    const input = await screen.findByPlaceholderText('例如 TCM-B800-DF61-2026');
-    fireEvent.change(input, { target: { value: 'TCM-PRO-2026-TEST' } });
-    fireEvent.click(screen.getByText('激活兑换'));
-
-    await waitFor(() => {
-      expect(vi.mocked(client.apiPost)).toHaveBeenCalledWith(
-        '/system/authorization/test-fixture',
-        { code: 'TCM-PRO-2026-TEST' },
-      );
-    });
-    await waitFor(() => expect(screen.getByText('授权已登记并生效（本地测试通道）')).toBeDefined());
+    expect(await screen.findByText('隐私与数据安全守护')).toBeDefined();
+    expect(screen.queryByText('商业专业版卡密激活通道')).toBeNull();
   });
 
   it('打开时聚焦关闭按钮，Esc 关闭后把焦点还给触发点', async () => {
@@ -416,6 +407,7 @@ describe('SettingsModal 组件契约与交互测试', () => {
 
   it('显示保存代、运行代和 OpenViking 三项只读证据边界', async () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByText('诊断与支持'));
     await waitFor(() => {
       expect(screen.getByText(/保存代：11111111/)).toBeDefined();
       expect(screen.getByText(/运行代：22222222/)).toBeDefined();
@@ -494,7 +486,8 @@ describe('SettingsModal 组件契约与交互测试', () => {
     await screen.findByText('配置已保存，尚未应用');
     expect(screen.getByText(/保存代：aaaaaaaa/)).toBeTruthy();
     expect(screen.getByText(/运行代：22222222/)).toBeTruthy();
-    expect(screen.getByText(/已保存规则版本：saved-v2/)).toBeTruthy();
+    fireEvent.click(screen.getByText('诊断与支持'));
+    expect(await screen.findByText(/已保存规则版本：saved-v2/)).toBeTruthy();
     expect(screen.getByText(/当前生效规则版本：runtime-v1/)).toBeTruthy();
     fireEvent.click(screen.getByText('应用已保存代'));
     await screen.findByText('已应用；需受控重启后生效');

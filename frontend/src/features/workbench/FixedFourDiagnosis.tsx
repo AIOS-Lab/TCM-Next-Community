@@ -49,8 +49,19 @@ export default function FixedFourDiagnosis(props: FixedFourDiagnosisProps) {
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented) { setActive(null); setAdvanced(false); drawerTrigger.current?.focus(); }
     };
+    const onOutsidePointer = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('.stage2-drawer') || target.closest('.stage2-dimension')) return;
+      setActive(null);
+      setAdvanced(false);
+    };
     window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
+    document.addEventListener('mousedown', onOutsidePointer);
+    return () => {
+      window.removeEventListener('keydown', escape);
+      document.removeEventListener('mousedown', onOutsidePointer);
+    };
   }, [active, atlasOpen]);
   useEffect(() => { setActive(key => key === MENSES.key || key === MALE_VITALITY.key ? null : key); }, [tenth]);
 

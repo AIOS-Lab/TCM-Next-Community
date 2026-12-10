@@ -37,6 +37,65 @@ from app.storage import knowledge_engine
 
 from .run_events import _if_attr
 
+def _enrich_formula_classic_evidence(evidence: Optional[Dict[str, Any]], inference: Dict[str, Any]) -> Dict[str, Any]:
+    """推演产出经典方名后，按干净方名回查本地五部公版典籍库，补全「对症典籍参考」原文。"""
+    import hashlib
+    import re
+    out = deepcopy(evidence) if isinstance(evidence, dict) else {"status": "no_match", "source_status": {}, "items": [], "excluded": [], "errors": []}
+    derivation = inference.get("derivation") if isinstance(inference.get("derivation"), dict) else {}
+    raw_names = [derivation.get("base_formula"), inference.get("prescription_name")]
+    core_name = ""
+    for raw in raw_names:
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        cleaned = re.sub(r"《[^》]+》", "", raw)
+        cleaned = re.split(r"[（(，,、：:\s]", cleaned)[0]
+        cleaned = re.sub(r"(?:加减|化裁|合方|方)$", "", cleaned).strip()
+        if len(cleaned) >= 2:
+            core_name = cleaned
+            break
+    if not core_name:
+        return out
+    try:
+        res = knowledge_engine.search_classics(core_name, limit=3)
+    except Exception:
+        return out
+    if res.status != "ok" or not res.items:
+        return out
+    existing_items = list(out.get("items") or [])
+    existing_ids = {str(it.get("id") or "") for it in existing_items if isinstance(it, dict)}
+    added = []
+    for item in res.items:
+        text = str(item.get("original_text") or item.get("content") or "").strip()
+        formula = str(item.get("formula_name") or "").strip()
+        if not text or (core_name not in formula and core_name not in text):
+            continue
+        ev_id = f"ev-classic-{item.get('id') or hashlib.sha256(text.encode('utf-8')).hexdigest()[:10]}"
+        if ev_id in existing_ids:
+            continue
+        existing_ids.add(ev_id)
+        src = str(item.get("source") or "典籍").strip().strip("《》")
+        chap = str(item.get("chapter") or "").strip()
+        added.append({
+            "id": ev_id,
+            "source_type": "classic",
+            "title": f"《{src}》· {formula or core_name}",
+            "locator": f"《{src}》 / {chap}" if chap else f"《{src}》",
+            "summary": text[:52] + ("…" if len(text) > 52 else ""),
+            "excerpt": text,
+            "content": text,
+            "exact_read": True,
+            "content_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        })
+    if added:
+        out["items"] = added + existing_items
+        out["status"] = "ok"
+        ss = dict(out.get("source_status") or {})
+        ss["classic"] = "ok"
+        out["source_status"] = ss
+    return out
+
+
 async def publish_reviewed_intake(session, cmd, continuation, review, review_record, *, kept=False):
     sm = session.state_machine
     run_key = continuation.run_key
@@ -44,7 +103,7 @@ async def publish_reviewed_intake(session, cmd, continuation, review, review_rec
     inference_record = continuation.inference_record
     authoritative_facts = continuation.authoritative_facts
     model_context = continuation.model_context
-    evidence = model_context['evidence']
+    evidence = _enrich_formula_classic_evidence(model_context['evidence'], inference)
     versions = continuation.versions
     operation_snapshot = continuation.operation_snapshot
     invocation_id = continuation.scope['invocation_id']

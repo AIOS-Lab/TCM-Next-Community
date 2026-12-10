@@ -331,9 +331,14 @@ async def run_intake_chain(session, cmd: CommandRequest) -> CommandResponse:
 
         intake_ref = snapshot.get("intake_ref")
         if intake_ref is not None:
+            is_unarchived_placeholder = is_placeholder_profile(session.profile_id) or (
+                isinstance(session.profile_id, str)
+                and bool(cmd.workflow_id)
+                and session.profile_id == f"prof-{cmd.workflow_id}"
+            )
             try:
                 receipt = workbench_preflight.get_receipt(
-                    intake_ref, cmd.workflow_id, None if is_placeholder_profile(session.profile_id) else session.profile_id,
+                    intake_ref, cmd.workflow_id, None if is_unarchived_placeholder else session.profile_id,
                     get_current_principal_id()
                 )
             except IntakeSourceError as exc:

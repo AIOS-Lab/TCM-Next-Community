@@ -165,6 +165,9 @@ async def post_workbench_command(cmd: CommandRequest):
                     return lookup('_feedback_error', _feedback_error)(503, "recovery_verification_required", "分析结果已产生但原响应未固定，禁止重新计算，须核验")
             return lookup('_mark_entitlement', _mark_entitlement)(response)
     from app.core.activity_registry import activity_registry
+    if cmd.profile_id:
+        from app.storage.sqlite_stores import operator_profile_store
+        await run_in_threadpool(operator_profile_store.ensure_provisional_profile, cmd.profile_id)
 
     with activity_registry.track("workbench_command"):
         resp = await lookup('orchestrator', orchestrator).handle_command(cmd)

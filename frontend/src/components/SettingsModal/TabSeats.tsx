@@ -64,7 +64,8 @@ return <div className="settings-tab-pane"><p>采集席 / 推理辨证席 / 独�
         <div className="settings-grid-3">
           {routeIds.map((routeId, index) => {
             const route = config.agents?.routes?.[routeId];
-            const providerId = route?.provider_id ?? [config.agents.ui_provider, config.agents.reasoning_provider, config.agents.review_provider][index];
+            const rawProviderId = route?.provider_id ?? [config.agents.ui_provider, config.agents.reasoning_provider, config.agents.review_provider][index];
+            const providerId = rawProviderId && config.providers[rawProviderId] ? rawProviderId : (providerKeys[0] ?? '');
             const providerModels = config.providers[providerId]?.models ?? {};
             return (
               <div className="settings-form-row" key={routeId}>

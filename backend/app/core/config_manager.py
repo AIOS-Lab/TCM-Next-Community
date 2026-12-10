@@ -234,7 +234,7 @@ class AppConfig(BaseModel):
     knowledge: KnowledgeConfig = Field(default_factory=KnowledgeConfig)
     providers: Dict[str, ProviderItem] = Field(default_factory=dict)
     agents: AgentsConfig = Field(default_factory=AgentsConfig)
-    weights_and_measures: WeightsAndMeasures = Field(default_factory=lambda: WeightsAndMeasures(liang_to_gram=15, qian_to_gram=3, standard="shanghan_lun_han_dynasty"))
+    weights_and_measures: WeightsAndMeasures = Field(default_factory=lambda: WeightsAndMeasures(liang_to_gram=3.0, qian_to_gram=3.0, standard="shanghan_lun_standard_3g"))
     traditional_units: TraditionalUnits = Field(default_factory=TraditionalUnits)
     prompts: PromptsConfig = Field(default_factory=PromptsConfig)
     prompt_pair_id: Optional[str] = None

@@ -18,6 +18,27 @@ from app.core.setup_service import SetupError, setup_service
 router = APIRouter()
 
 
+@router.get("/system/knowledge/summary")
+async def get_knowledge_summary():
+    """返回本地知识库版本、已装载典籍名录与当前提示词包版本。"""
+    from app.storage.knowledge_engine import knowledge_engine
+    from app.core.prompt_bundle import load_bundle
+
+    kb = await run_in_threadpool(knowledge_engine.get_summary)
+    prompt_info = {"id": "community-standard", "version": "0.1.0", "templates_count": 0, "routes_count": 0}
+    try:
+        snap = load_bundle()
+        prompt_info = {
+            "id": snap.id,
+            "version": snap.version,
+            "templates_count": len(snap.templates),
+            "routes_count": len(snap.routes),
+        }
+    except Exception:
+        pass
+    return {"knowledge_base": kb, "prompt_pack": prompt_info}
+
+
 @router.get("/system/health")
 async def get_system_health():
     """系统健康探针（SPEC R1.7 §11.1 / §15：遵循 sample_health.v1 规范）。

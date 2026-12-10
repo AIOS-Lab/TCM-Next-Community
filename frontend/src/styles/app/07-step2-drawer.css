@@ -18,7 +18,7 @@
 .stage2-context-quote { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stage2-context-quote strong { margin-left: 5px; color: var(--text-secondary); font-weight: 600; }
 .stage2-context > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stage2-fixed { padding-block: 3px; }
+.stage2-fixed { padding-block: 3px; container-type: inline-size; }
 .stage2-section { display: grid; gap: 10px; min-width: 0; }
 .stage2-section-heading, .stage2-section-heading > div { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .stage2-section-heading { justify-content: space-between; min-height: 26px; }
@@ -32,7 +32,7 @@
   min-width: 0; background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--workbench-card-radius); box-shadow: var(--shadow-card), var(--rim);
 }
-.stage2-tongue-card { padding: 12px 15px; }
+.stage2-tongue-card { padding: 10px 12px; }
 .stage2-tongue-card header {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   border-bottom: 1px solid var(--border-subtle); margin-bottom: 9px; padding-bottom: 6px; min-height: 25px;
@@ -53,8 +53,10 @@
 .stage2-tongue-5 > :nth-child(n+4) { grid-column: span 3; }
 .stage2-tongue-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stage2-tongue-options .ui-capsule { min-width: 0; padding-inline: 4px; font-size: var(--fs-12); gap: 5px; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1860px) {
+@container (max-width: 1039px) {
   .stage2-tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1860px) {
   .stage2-tiles-5 { gap: 10px; }
   .stage2-dimension-toggle { padding: 0 6px; grid-template-columns: 20px minmax(0, 1fr) 14px; }
   .stage2-dimension-center strong { font-size: var(--fs-13); letter-spacing: var(--ls-normal); }
@@ -120,10 +122,28 @@
 .stage2-pulse-row .ui-capsule { min-height: 27px; padding: 2px 7px; font-size: var(--fs-12); }
 .stage2-advanced { justify-self: start; min-height: 24px; border: 1px dashed var(--border-strong); font-size: var(--fs-12); }
 .stage2-pulse-detail { padding: 6px; border-radius: 8px; background: var(--context-bg); }
-.stage2-pulse-grid { display: grid; min-width: 0; max-width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 5px; }
-.stage2-pulse-cell { min-width: 0; display: grid; grid-template-columns: minmax(0, 66px) minmax(0, 1fr); align-items: center; gap: 5px; padding: 3px 5px; border-radius: 6px; background: var(--bg-panel); }
-.stage2-mini-options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(60px, 1.4fr); gap: 3px; }
-.stage2-mini-options .ui-capsule { min-height: 24px; padding: 0 2px; font-size: var(--fs-11); }
+.stage2-pulse-grid {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  gap: 8px 10px;
+}
+.stage2-pulse-cell {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+}
+.stage2-mini-options { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.stage2-mini-options .ui-capsule { min-height: 26px; padding: 2px 9px; font-size: var(--fs-12); white-space: nowrap; }
 .stage2-pulse-text { display: flex; align-items: center; gap: 10px; color: var(--text-secondary); font-size: var(--fs-12); }
 .stage2-pulse-text .ui-input { flex: 1; min-width: 0; min-height: 28px; padding-block: 4px; }
 .stage2-atlas { width: min(680px, 90vw); padding: 0; border: 1px solid var(--glass-border); border-radius: 14px; color: var(--text); }
@@ -158,6 +178,12 @@
 .stage2-gap { overflow: hidden; text-overflow: ellipsis; }
 @container (max-width: 1100px) {
   .stage2-context > span { display: none; }
-  .stage2-mini-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 780px) {
+  .stage2-pulse-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-auto-flow: row;
+  }
 }
 

@@ -64,9 +64,9 @@
     }
   },
   "weights_and_measures": {
-    "liang_to_gram": 15.0,
+    "liang_to_gram": 3.0,
     "qian_to_gram": 3.0,
-    "standard": "shanghan_lun_han_dynasty"
+    "standard": "shanghan_lun_standard_3g"
   },
   "engineering_thresholds": {
     "sse_backoff_initial_ms": 1000,

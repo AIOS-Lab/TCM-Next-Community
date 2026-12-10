@@ -1,3 +1,4 @@
+import { assertLiveTransport } from './demoIsolation';
 // 最小化 fetch 包装：支持自适应 Electron 注入的动态端点或默认 /api/v1
 // 后端以「传输层状态码 + 业务 result 字段」双重表达（见 SPEC 第 11 节），
 // 因此即便返回 4xx/5xx 也解析 JSON 体交上层依据 result 分流，不在此抛异常。
@@ -71,6 +72,7 @@ async function fetchWithTimeout(
   init: RequestInit,
   timeoutMs: number,
 ): Promise<Response> {
+  assertLiveTransport();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

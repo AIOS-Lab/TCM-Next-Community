@@ -54,15 +54,16 @@ class LocalKnowledgeEngine(IKnowledgeEngine):
                         continue
                     try:
                         record = json.loads(line)
-                        required = ('id', 'source', 'chapter', 'formula_name', 'original_text')
+                        required = ('id', 'source', 'chapter', 'original_text')
                         if not isinstance(record, dict) or not all(isinstance(record.get(k), str) and record[k].strip() for k in required):
                             raise ValueError('nonempty string fields required: ' + ', '.join(required))
+                        record['formula_name'] = str(record.get('formula_name') or '').strip()
                         keywords = record.get('keywords', [])
                         if not isinstance(keywords, list) or not all(isinstance(k, str) for k in keywords):
                             raise ValueError('keywords must be a list of strings')
                         record['content'] = record['original_text']
                         record['uri'] = path.resolve().as_uri() + f'#line={number}'
-                        text = ' '.join(record[k] for k in required) + ' ' + ' '.join(keywords)
+                        text = ' '.join(record[k] for k in (*required, 'formula_name')) + ' ' + ' '.join(keywords)
                         self._db.execute('INSERT INTO classics(tokens, payload) VALUES (?, ?)', (' '.join(_tokens(text)), json.dumps(record, ensure_ascii=False)))
                     except (ValueError, TypeError) as exc:
                         self.load_errors.append(f'{path}:{number}: {exc}')
@@ -88,6 +89,28 @@ class LocalKnowledgeEngine(IKnowledgeEngine):
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 self.load_errors.append(f'{rules_path}: {exc}; using built-in rules')
 
+    def get_summary(self) -> Dict[str, Any]:
+        with self._lock:
+            rows = self._db.execute('SELECT payload FROM classics').fetchall()
+        book_counts: Dict[str, int] = {}
+        for (raw,) in rows:
+            item = json.loads(raw)
+            src = str(item.get('source') or '未命名典籍').strip().strip('《》')
+            if src == '金匮要略':
+                src = '金匮要略方论'
+            display = f'《{src}》'
+            book_counts[display] = book_counts.get(display, 0) + 1
+        books = [{'name': name, 'entries': count} for name, count in sorted(book_counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+        return {
+            'kb_version': 'v0.1.0-classics-5',
+            'total_entries': len(rows),
+            'books': books,
+            'contraindications': {
+                'eighteen_groups': len(self._eighteen),
+                'nineteen_pairs': len(self._nineteen),
+            },
+        }
+
     def search_classics(self, query: str, limit: int = 5) -> RetrievalResult:
         tokens = _tokens(query or '')
         if not tokens or limit <= 0:
@@ -97,8 +120,18 @@ class LocalKnowledgeEngine(IKnowledgeEngine):
         with self._lock:
             rows = self._db.execute('SELECT payload FROM classics WHERE classics MATCH ? ORDER BY bm25(classics), rowid', (match,)).fetchall()
         items = [json.loads(row[0]) for row in rows]
+        # Require >= 2 token hits for longer queries so a single incidental bigram does not produce false matches.
+        if len(tokens) >= 4:
+            filtered = []
+            for item in items:
+                haystack = f"{item.get('formula_name', '')} {item.get('chapter', '')} {item.get('original_text', '')}"
+                formula = item.get('formula_name', '')
+                hits = sum(1 for t in tokens if t in haystack)
+                if (formula and formula in query) or hits >= 2:
+                    filtered.append(item)
+            items = filtered
         # Prefer exact formula mentions over incidental shared Chinese bigrams.
-        items.sort(key=lambda item: item['formula_name'] in query, reverse=True)
+        items.sort(key=lambda item: bool(item.get('formula_name')) and item['formula_name'] in query, reverse=True)
         return RetrievalResult(status='ok' if items else 'no_match', items=items[:limit])
 
     def check_contraindications(self, herbs: List[str]) -> List[Dict[str, Any]]:
@@ -122,7 +155,7 @@ class LocalKnowledgeEngine(IKnowledgeEngine):
         from app.chatcore.schemas import EvidenceItemV1, FreeDialogueEvidenceBundleV1
         result = self.search_classics(query, limit) if kinds is None or 'classic' in kinds or 'formula' in kinds else RetrievalResult(status='no_match')
         items = [EvidenceItemV1(
-            evidence_id=f'ev-local-{i:03d}', kind='classic', title=r['formula_name'],
+            evidence_id=f'ev-local-{i:03d}', kind='classic', title=r.get('formula_name') or r.get('chapter') or r.get('source') or '古籍条文',
             locator=f"{r['source']} / {r['chapter']} / {r['id']}", source_ref=r['uri'],
             content=r['content'], content_hash=hashlib.sha256(r['content'].encode('utf-8')).hexdigest(),
             provenance='local_fts5', verification='verified', score=1.0,

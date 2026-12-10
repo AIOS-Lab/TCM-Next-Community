@@ -8,26 +8,89 @@ export function TelemetryPreferences() {
   const [message, setMessage] = useState('');
   useEffect(() => {
     let active = true;
-    void apiGet<CloudStatus>('/system/cloud/status', 10000).then(data => {
+    void apiGet<CloudStatus>('/system/cloud/status', 10000).then((data) => {
       if (active && typeof data?.telemetry_enabled === 'boolean') setStatus(data);
     }).catch(() => {});
     return () => { active = false; };
   }, []);
-  return <section className="settings-section"><h3>匿名安装与运行统计</h3>
-    <p>仅发送本机随机标识、安装或运行事件、版本及系统类型；首次安装及每日最多一次运行统计。云端仅汇总地域，不保存原始 IP。不会上传健康档案、四诊记录、研析结果、API 密钥或硬件序列号。关闭后停止统计，不影响本地功能。</p>
-    <p>本机随机 client_id：<code>{status?.client_id || '暂不可读'}</code></p>
-    <button type="button" role="switch" aria-label="匿名安装与运行统计" aria-checked={status?.telemetry_enabled ?? false} disabled={!status || busy} onClick={async () => {
-      if (!status) return;
-      setBusy(true);
-      try {
-        const next = await apiPatch<CloudStatus>('/system/cloud/telemetry', { telemetry_enabled: !status.telemetry_enabled }, 10000);
-        if (typeof next?.telemetry_enabled === 'boolean') { setStatus({ ...status, ...next }); setMessage('设置已更新'); }
-        else setMessage('暂未确认变更，请稍后重试');
-      } catch { setMessage('暂未确认变更，请稍后重试'); }
-      finally { setBusy(false); }
-    }}>{status ? status.telemetry_enabled ? '已开启，点击关闭' : '已关闭，点击开启' : '统计状态暂不可读'}</button>
-    {status && !status.cloud_enabled && <p>云端连接已关闭，当前不发送统计。</p>}<p role="status">{message}</p>
-  </section>;
+
+  const enabled = Boolean(status?.telemetry_enabled);
+
+  return (
+    <section className="settings-section">
+      <div className="settings-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 13 }}>匿名安装与运行统计</strong>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              {status ? (enabled ? '已开启' : '已关闭') : '暂不可读'}
+            </span>
+            {message && <span role="status" style={{ fontSize: 12, color: 'var(--accent)' }}>{message}</span>}
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-label="匿名安装与运行统计"
+            aria-checked={enabled}
+            disabled={!status || busy}
+            onClick={async () => {
+              if (!status) return;
+              setBusy(true);
+              try {
+                const next = await apiPatch<CloudStatus>('/system/cloud/telemetry', { telemetry_enabled: !status.telemetry_enabled }, 10000);
+                if (typeof next?.telemetry_enabled === 'boolean') {
+                  setStatus({ ...status, ...next });
+                  setMessage('已更新');
+                } else {
+                  setMessage('暂未确认变更');
+                }
+              } catch {
+                setMessage('暂未确认变更');
+              } finally {
+                setBusy(false);
+              }
+            }}
+            style={{
+              position: 'relative',
+              width: 40,
+              height: 22,
+              borderRadius: 999,
+              border: '1px solid var(--border)',
+              background: enabled ? 'var(--accent, #2e7d6c)' : 'var(--bg-sunken, rgba(255,255,255,0.12))',
+              cursor: !status || busy ? 'not-allowed' : 'pointer',
+              transition: 'background 0.15s ease',
+              padding: 0,
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                position: 'absolute',
+                top: 2,
+                left: enabled ? 20 : 2,
+                width: 16,
+                height: 16,
+                borderRadius: '50%',
+                background: '#ffffff',
+                transition: 'left 0.15s ease',
+              }}
+            />
+          </button>
+        </div>
+
+        <details style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          <summary style={{ cursor: 'pointer' }}>隐私说明与本机随机标识</summary>
+          <p style={{ margin: '6px 0 4px', lineHeight: 1.55 }}>
+            仅发送随机标识、安装/运行事件、版本及系统类型（每日最多一次）；绝不上传健康档案、四诊记录、研析结果、API 密钥或硬件序列号。关闭后立即停止，不影响本地功能。
+          </p>
+          <p style={{ margin: 0 }}>
+            本机随机 client_id：<code>{status?.client_id || '暂不可读'}</code>
+            {status && !status.cloud_enabled ? '（云端连接已关闭，当前不发送统计）' : ''}
+          </p>
+        </details>
+      </div>
+    </section>
+  );
 }
 import { Check, Layout, Moon, Sun, Type } from 'lucide-react';
 import { useWorkbenchStore, type FontScale } from '../../store/useWorkbenchStore';
@@ -57,7 +120,6 @@ export default function TabPreferences() {
 
   return (
     <div className="settings-tab-pane">
-      <TelemetryPreferences />
       <div className="settings-section">
         <div className="settings-section-title"><span>工作台显示偏好</span></div>
         <div className="settings-card">

@@ -240,7 +240,7 @@ function Formula({ inference, evidence }: { inference: Inference; evidence: Evid
   const paceKey = normal(pace);
   const showPace = !!paceKey && !normal(instructions).includes(paceKey);
   return <section className="p2-card" aria-label="AI 推荐方剂（参考）">
-    <div className="rs-title-row"><h3>AI 推荐方剂（参考）</h3>{hasFormula && <div className="rs-title-meta"><strong className="t-serif tcm-formula" title={read(inference.prescription_name) || undefined}>{read(inference.prescription_name) || '方名未注明'}</strong>{path && <span className="badge tcm-formula">{path}</span>}<span className="badge badge-neutral">{herbs.length} 味</span></div>}</div>
+    <div className="rs-title-row"><h3>AI 推荐方剂（参考）</h3>{hasFormula && <div className="rs-title-meta"><strong className="tcm-formula" title={read(inference.prescription_name) || undefined}>{read(inference.prescription_name) || '方名未注明'}</strong>{path && <span className="badge tcm-formula">{path}</span>}<span className="badge badge-neutral">{herbs.length} 味</span></div>}</div>
     {hasFormula ? <><HerbTable herbs={herbs} /><div className="rs-decoction">
       <h4>建议剂数与煎服顺序</h4>
       <div className="rs-decoction-body">
@@ -452,7 +452,13 @@ export default function ResultFlow({ pack, review, historical, blocked, reviewSt
       <section className="p2-card" aria-label="辨证定性"><div className="rs-title-row"><h3>辨证定性</h3><span className="badge badge-neutral">{review?.band ? bands[review.band]?.[0] : reviewStatus}</span></div>
         <div className="rs-syndrome tcm-syndrome">{syndrome || '证型未明确'}</div>{factSource && <p className="t-meta">事实来源：{factSource}</p>}
         {pendingReview && <p role="status">建议已生成，正在独立复核</p>}
-        <dl className="rs-dx-grid"><div><dt>核心病机</dt><dd>{highlightSyndromeSection(pathogenesis || unavailable)}</dd></div><div><dt>确立治法</dt><dd>{highlightSyndromeSection(treatment || unavailable)}</dd></div></dl>
+        <details className="rs-dx-details">
+          <summary className="rs-dx-summary">
+            <span>核心病机与确立治法</span>
+            <span className="rs-dx-summary-hint">展开理法详解</span>
+          </summary>
+          <dl className="rs-dx-grid"><div><dt>核心病机</dt><dd>{highlightSyndromeSection(pathogenesis || unavailable)}</dd></div><div><dt>确立治法</dt><dd>{highlightSyndromeSection(treatment || unavailable)}</dd></div></dl>
+        </details>
       </section>
       <Formula inference={inference} evidence={pack?.evidence?.items ?? []} />
       <section className="p2-card" aria-label="辨证方解与化裁考量"><div className="rs-title-row"><h3>辨证方解与化裁考量</h3></div>

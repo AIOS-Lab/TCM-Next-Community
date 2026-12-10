@@ -51,9 +51,9 @@ export function toEditableConfig(view: ConfigView): SystemConfig {
       ...(rawAgents.routes ? { routes: rawAgents.routes } : {}),
     },
     weights_and_measures: {
-      liang_to_gram: typeof rawWeights.liang_to_gram === 'number' ? rawWeights.liang_to_gram : 15.0,
+      liang_to_gram: typeof rawWeights.liang_to_gram === 'number' ? rawWeights.liang_to_gram : 3.0,
       qian_to_gram: typeof rawWeights.qian_to_gram === 'number' ? rawWeights.qian_to_gram : 3.0,
-      standard: rawWeights.standard || 'shanghan_lun_han_dynasty',
+      standard: rawWeights.standard || 'shanghan_lun_standard_3g',
     },
     providers,
   };

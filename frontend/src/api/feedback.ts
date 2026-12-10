@@ -1,3 +1,4 @@
+import { assertLiveTransport } from '../lib/demoIsolation';
 import { profileQuotaMessage } from '../lib/client';
 // 样品公开接口：新调用同时检查 HTTP 状态，令牌只保留在页面内存。
 import { getBase, COMMAND_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, DELETION_TIMEOUT_MS, FEEDBACK_ACTION_TIMEOUT_MS } from '../lib/client';
@@ -213,6 +214,7 @@ const base = () => getBase();
 const isAuthFailure = (status: number, error: any) => status === 401 ||
   (status === 503 && error?.code === 'dependency_unready' && /可信(?:认证)?主体不可证明/.test(error.message || ''));
 export async function sampleRequest<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', authenticated = false): Promise<T> {
+  assertLiveTransport();
   return (await sampleResponse<T>(path, body, method, authenticated)).body;
 }
 /** 保存原 HTTP 状态和响应体，供持久操作意图与只读恢复核验。 */

@@ -320,3 +320,61 @@ it('封存轮次不允许修改或发起分析', () => {
   await act(async () => finish({ result: 'accepted', data: {} }));
   expect(store().activeRun?.run_id).toBe('run-before-http');
 });
+
+it('前门回执已失效时自动续签前门并无感重试发起推演', async () => {
+  store().setConfirmedFact('四诊.问诊.寒热', '怕冷/畏寒');
+  useWorkbenchStore.setState({ intakeRef: 'expired-intake-ref' });
+  const preflightSpy = vi.spyOn(intakeApi, 'postPreflight').mockResolvedValueOnce({
+    status: 200,
+    body: { request_id: 'pf-refresh', status: 'allow', intake_ref: 'fresh-intake-ref' },
+  });
+  submitCommandMock
+    .mockResolvedValueOnce({
+      result: 'rejected',
+      code: 'stale_context',
+      message: '前门回执已失效',
+      current_state: 'DRAFT',
+      current_version: 2,
+    })
+    .mockResolvedValueOnce({
+      result: 'accepted',
+      current_state: 'RUNNING',
+      current_version: 3,
+      invocation_id: 'inv-fresh',
+      data: {},
+    });
+
+  render(<Step3Review />);
+  fireEvent.click(screen.getByTestId('trigger-inference'));
+
+  await waitFor(() => expect(submitCommandMock).toHaveBeenCalledTimes(2));
+  expect(preflightSpy).toHaveBeenCalledTimes(1);
+  expect(submitCommandMock.mock.calls[1][0].input.intake_ref).toBe('fresh-intake-ref');
+  expect(submitCommandMock.mock.calls[1][0].expected).toEqual({ state: 'DRAFT', version: 2 });
+  expect(store().intakeRef).toBe('fresh-intake-ref');
+  expect(store().error).toBeNull();
+  expect(store().phase).toBe('running');
+});
+
+it('自动续签前门若触发急症红旗必须硬停拦截，不得绕过安全门', async () => {
+  store().setConfirmedFact('四诊.问诊.寒热', '怕冷/畏寒');
+  useWorkbenchStore.setState({ intakeRef: 'expired-intake-ref', hardStop: null });
+  vi.spyOn(intakeApi, 'postPreflight').mockResolvedValueOnce({
+    status: 200,
+    body: { request_id: 'pf-stop', status: 'blocked', result: 'emergency_stop', reason: '疑似急性胸痛，请立即就医' },
+  });
+  submitCommandMock.mockResolvedValueOnce({
+    result: 'rejected',
+    code: 'stale_context',
+    message: '前门回执已失效',
+    current_state: 'DRAFT',
+    current_version: 1,
+  });
+
+  render(<Step3Review />);
+  fireEvent.click(screen.getByTestId('trigger-inference'));
+
+  await waitFor(() => expect(store().hardStop?.message).toBe('疑似急性胸痛，请立即就医'));
+  expect(submitCommandMock).toHaveBeenCalledTimes(1);
+  expect(store().phase).toBe('idle');
+});

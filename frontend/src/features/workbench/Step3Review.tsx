@@ -14,8 +14,9 @@ import { fieldFor, formatFixedFactOption, FOUR_DIAGNOSIS_GROUPS, parseDynamicSup
 import { FactStatus, recordedFactStatus } from './HistoryFourDiagnosisReadonly';
 import PageFrame from './PageFrame';
 import { genCommandId } from '../../lib/id';
-import type { FinalPack } from '../../types/api';
-import type { SafetyScreen, SafetyScreenItem } from '../../api/intake';
+import type { CommandResponse, FinalPack } from '../../types/api';
+import { postPreflight, type SafetyScreen, type SafetyScreenItem } from '../../api/intake';
+import { buildPreflightPayload } from '../../store/slices/intake';
 
 const safetyReviewFields = {
   chronic_diseases: '慢性病史',
@@ -161,16 +162,78 @@ export default function Step3Review() {
         : freshArgs;
       const expected = activeRetry ? { state: activeRetry.expectedState, version: activeRetry.expectedVersion } : (s.confirmMeta?.state === 'DRAFT' ? s.confirmMeta : null);
       const live = useWorkbenchStore.getState();
-      live.watchAnalysisRun({ profile_id: args.profileId, episode_id: args.episodeId, workflow_id: args.workflowId }, args.commandId!);
-      let resp;
+      let activeArgs: SubmitArgs = args;
+      live.watchAnalysisRun({ profile_id: activeArgs.profileId, episode_id: activeArgs.episodeId, workflow_id: activeArgs.workflowId }, activeArgs.commandId!);
+      let resp: CommandResponse;
       try {
-        resp = await submitCommand(expected ? { ...args, expected } : args);
+        resp = await submitCommand(expected ? { ...activeArgs, expected } : activeArgs);
       } catch (error) {
-        if (useWorkbenchStore.getState().finishRunRequest(args.commandId!, undefined, true)) return;
+        if (useWorkbenchStore.getState().finishRunRequest(activeArgs.commandId!, undefined, true)) return;
         throw error;
       }
       if (useWorkbenchStore.getState().workflowId !== workflowId || useWorkbenchStore.getState().navigationEpoch !== live.navigationEpoch) return;
-      if (useWorkbenchStore.getState().finishRunRequest(args.commandId!, resp.data?.analysis_run)) {
+
+      // 草稿恢复、服务重启或首步资料微调后，前门回执（intake_ref）或 DRAFT 版本可能失效；
+      // 此处静默重走前门校验并自动续签重试一次，用户无需理解回执概念，同时严格保留急症红旗拦截。
+      const isStaleIntakeResp = (r: CommandResponse) => {
+        if (r.result !== 'rejected') return false;
+        const code = (r as { code?: string; error?: { code?: string } }).code
+          ?? (r as { error?: { code?: string } }).error?.code;
+        return code === 'stale_context'
+          || Boolean(r.message && (r.message.includes('前门回执已失效') || r.message.includes('首步资料已变化')));
+      };
+      const isDraftVersionDrift = (r: CommandResponse) =>
+        r.result === 'rejected'
+        && r.current_state === 'DRAFT'
+        && typeof r.current_version === 'number'
+        && r.current_version !== (expected?.version ?? 1);
+
+      if (isStaleIntakeResp(resp) || isDraftVersionDrift(resp)) {
+        let nextInput = activeArgs.input;
+        if (isStaleIntakeResp(resp)) {
+          const preflightRes = await postPreflight(buildPreflightPayload(useWorkbenchStore.getState(), activeArgs.profileId));
+          if (useWorkbenchStore.getState().workflowId !== workflowId || useWorkbenchStore.getState().navigationEpoch !== live.navigationEpoch) return;
+          if (preflightRes.status >= 400 || preflightRes.body.status !== 'allow' || !preflightRes.body.intake_ref) {
+            useWorkbenchStore.getState().finishRunRequest(activeArgs.commandId!, undefined);
+            const reason = preflightRes.body.reason ?? preflightRes.body.message ?? '当前输入未通过前门核验，请核对后重试。';
+            if (preflightRes.body.result === 'emergency_stop') {
+              setHardStop({ message: reason });
+            } else {
+              setError(reason);
+            }
+            setPhase('idle');
+            return;
+          }
+          useWorkbenchStore.setState({ intakeRef: preflightRes.body.intake_ref });
+          if (nextInput) {
+            nextInput = { ...nextInput, intake_ref: preflightRes.body.intake_ref };
+          }
+        }
+        const retryExpected = resp.current_state === 'DRAFT' && typeof resp.current_version === 'number'
+          ? { state: resp.current_state, version: resp.current_version }
+          : expected;
+        if (retryExpected?.state === 'DRAFT') {
+          setConfirmMeta(retryExpected.state, retryExpected.version);
+        }
+        activeArgs = {
+          ...activeArgs,
+          commandId: genCommandId(),
+          input: nextInput,
+        };
+        useWorkbenchStore.getState().watchAnalysisRun(
+          { profile_id: activeArgs.profileId, episode_id: activeArgs.episodeId, workflow_id: activeArgs.workflowId },
+          activeArgs.commandId!,
+        );
+        try {
+          resp = await submitCommand(retryExpected ? { ...activeArgs, expected: retryExpected } : activeArgs);
+        } catch (error) {
+          if (useWorkbenchStore.getState().finishRunRequest(activeArgs.commandId!, undefined, true)) return;
+          throw error;
+        }
+        if (useWorkbenchStore.getState().workflowId !== workflowId || useWorkbenchStore.getState().navigationEpoch !== live.navigationEpoch) return;
+      }
+
+      if (useWorkbenchStore.getState().finishRunRequest(activeArgs.commandId!, resp.data?.analysis_run)) {
         if (resp.invocation_id) useWorkbenchStore.setState({ invocationId: resp.invocation_id });
         return;
       }
@@ -187,8 +250,8 @@ export default function Step3Review() {
       if (resp.result === 'model_failed') {
         if (data.retry_review && (resp.current_state === 'REVIEW_1' || resp.current_state === 'REVIEW_2') && typeof resp.current_version === 'number') {
           s.setReviewRetryContext({
-            commandId: args.commandId!, expectedState: resp.current_state, expectedVersion: resp.current_version,
-            workflowId, frozenRevision, frozenArgs: args as unknown as Record<string, unknown>,
+            commandId: activeArgs.commandId!, expectedState: resp.current_state, expectedVersion: resp.current_version,
+            workflowId, frozenRevision, frozenArgs: activeArgs as unknown as Record<string, unknown>,
           });
           setConfirmMeta(resp.current_state, resp.current_version);
           setError('审核未完成，已保留本次四诊和推演，仍不能采纳。可重试审核。');

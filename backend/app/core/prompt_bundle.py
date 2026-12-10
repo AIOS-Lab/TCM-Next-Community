@@ -454,6 +454,7 @@ class PromptPackLoader:
                 raise PromptBundleError(f"缺少 routes.{name}", field="routes")
         for scenario in ("first_visit", "follow_up", "free_chat"):
             alias(f"scenario_{scenario}", "substrate")
+        alias("contract_data_boundary", "substrate")
         alias("contract_json_output", "substrate")
         routes = {}
         for name, (role, role_key, actions) in groups.items():

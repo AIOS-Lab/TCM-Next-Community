@@ -1,3 +1,4 @@
+import { isDemoIsolated } from '../../lib/demoIsolation';
 type AnalysisHandoffEvidence = import('../../lib/feedbackLocal').AnalysisHandoffEvidence;
 type AppliedAnalysisCandidate = import('../../lib/feedbackLocal').AppliedAnalysisCandidate;
 import { profileIsDeleted, readProfileDeletion } from '../../lib/profileDeletionLocal';
@@ -183,10 +184,11 @@ export async function saveCurrentEncounterUnderLock(): Promise<boolean> {
  * 恢复过程（restoreActiveEncounter）本身不写盘也不发请求。
  */
 export function scheduleEncounterWrite(state: WorkbenchState, prev: WorkbenchState): void {
-  if (!hasPersistedChange(state, prev)) return;
+  if (isDemoIsolated() || !hasPersistedChange(state, prev)) return;
   if (writeTimer !== null) return;
   writeTimer = setTimeout(() => {
     writeTimer = null;
+    if (isDemoIsolated()) return;
     const current = getWorkbenchStore().getState();
     const snapshot = snapshotFromState(current);
     const report = (saved: boolean) => {

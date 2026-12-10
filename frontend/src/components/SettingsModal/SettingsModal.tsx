@@ -1,12 +1,11 @@
 import { operatorMessage } from '../../lib/operatorMessage';
 import React, { useEffect, useRef, useState } from 'react';
-import { X, Cpu, Activity, Info, Settings, Loader2, Save, SlidersHorizontal, User, FolderOpen } from 'lucide-react';
+import { X, Cpu, Activity, Info, Settings, Loader2, Save, SlidersHorizontal, User, FolderOpen, GitBranch, BookOpen } from 'lucide-react';
 import type { ConfigView, ConfigWriteError, ConfigWriteResponse, SettingsTabId, SystemConfig } from './types';
 import TabSeats from './TabSeats';
 import TabKnowledge from './TabKnowledge';
 import TabProviders from './TabProviders';
 import TabHealth from './TabHealth';
-import TabLicense from './TabLicense';
 import TabAbout from './TabAbout';
 import TabPreferences from './TabPreferences';
 import TabOperator from './TabOperator';
@@ -38,6 +37,12 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const model = () => setActiveTab('providers');
+    window.addEventListener('tcm:settings-model', model);
+    return () => window.removeEventListener('tcm:settings-model', model);
+  }, []);
 
   // 打开时拉取系统配置视图（sample_config_view.v1）
   useEffect(() => {
@@ -110,27 +115,76 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
   if (!isOpen) return null;
 
-  const handleSave = async () => {
+  const syncSeatsWithProvider = (cfg: SystemConfig, preferredProvider?: string): SystemConfig => {
+    const providerKeys = Object.keys(cfg.providers || {});
+    if (providerKeys.length === 0) return cfg;
+    const fallbackKey =
+      (preferredProvider && cfg.providers[preferredProvider] ? preferredProvider : undefined) ??
+      providerKeys.find((k) => cfg.providers[k]?.enabled && cfg.providers[k]?.api_base) ??
+      providerKeys[0];
+    const resolveSeat = (current?: string) => (current && cfg.providers[current] ? current : fallbackKey);
+    const nextAgents = {
+      ...cfg.agents,
+      ui_provider: resolveSeat(cfg.agents.ui_provider),
+      reasoning_provider: resolveSeat(cfg.agents.reasoning_provider),
+      review_provider: resolveSeat(cfg.agents.review_provider),
+    };
+    if (nextAgents.routes) {
+      const p = cfg.providers[fallbackKey];
+      const modelKeys = Object.keys(p?.models ?? {});
+      const defaultChat = p?.models?.legacy_chat ? 'legacy_chat' : modelKeys[0] || '';
+      const defaultReasoner = p?.models?.legacy_reasoner ? 'legacy_reasoner' : defaultChat;
+      const fixRoute = (route: typeof nextAgents.routes.intake, defaultModel: string) => {
+        const pid = resolveSeat(route.provider_id);
+        const provModels = cfg.providers[pid]?.models ?? {};
+        const mid = route.model_id && provModels[route.model_id] ? route.model_id : (pid === fallbackKey ? defaultModel : Object.keys(provModels)[0] || '');
+        return { ...route, provider_id: pid, model_id: mid };
+      };
+      nextAgents.routes = {
+        intake: fixRoute(nextAgents.routes.intake, defaultChat),
+        reasoning: fixRoute(nextAgents.routes.reasoning, defaultReasoner),
+        review: fixRoute(nextAgents.routes.review, defaultReasoner),
+      };
+    }
+    return { ...cfg, agents: nextAgents };
+  };
+
+  const handleSave = async (autoApply = false, preferredProvider?: string) => {
     if (!config || !initialConfig || !configView) return;
     setSaving(true);
     setErrorMsg(null);
     setSaveSuccessMsg(null);
     try {
-      const payload = buildConfigWrite(initialConfig, config, configView);
+      const synced = syncSeatsWithProvider(config, preferredProvider);
+      setConfig(synced);
+      const payload = buildConfigWrite(initialConfig, synced, configView);
       const resp = await apiPut<ConfigWriteResponse & ConfigWriteError>('/system/config', payload);
       // 失败不假成功：只有拿到新 config_state 才算保存成功，其余一律如实报错。
       if (!resp || !resp.config_state) {
         setErrorMsg(`保存失败：${describeWriteError(resp)}`);
         return;
       }
-      const editable = toEditableConfig(resp.config_state);
-      setConfigView(resp.config_state);
+      let finalState = resp.config_state;
+      let finalResult = resp.result;
+      if (autoApply && finalState.saved_revision) {
+        const applyResp = await apiPost<ConfigWriteResponse & ConfigWriteError>('/system/config/apply', {
+          target_revision: finalState.saved_revision,
+        });
+        if (applyResp?.config_state) {
+          finalState = applyResp.config_state;
+          finalResult = applyResp.result;
+        }
+      }
+      const editable = toEditableConfig(finalState);
+      setConfigView(finalState);
       setConfig(editable);
       setInitialConfig(editable);
       setSaveSuccessMsg(
-        resp.result === 'pending_restart'
+        finalResult === 'pending_restart'
           ? '配置已保存；需受控重启后生效'
-          : '配置已保存，尚未应用',
+          : autoApply
+            ? '配置已保存并生效，三席协同策略已自动完成绑定（可随时手动微调）'
+            : '配置已保存，尚未应用',
       );
     } catch (err: unknown) {
       setErrorMsg(`保存失败: ${err instanceof Error ? err.message : String(err)}`);
@@ -182,7 +236,7 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   };
 
   const isModified = JSON.stringify(config) !== JSON.stringify(initialConfig);
-  const isConfigTab = activeTab === 'providers' || activeTab === 'seats';
+  const isConfigTab = activeTab === 'providers' || activeTab === 'seats' || activeTab === 'diagnostics';
 
   return (
     <div
@@ -215,6 +269,15 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         {/* 主体区 */}
         <div className="settings-modal-body">
           <nav className="settings-modal-nav" aria-label="设置分区">
+            <button type="button" className={`settings-tab-btn ${activeTab === 'providers' ? 'active' : ''}`} onClick={() => setActiveTab('providers')}>
+              <Cpu size={14} /><span>AI 模型接入</span>
+            </button>
+            <button type="button" className={`settings-tab-btn ${activeTab === 'seats' ? 'active' : ''}`} onClick={() => setActiveTab('seats')}>
+              <GitBranch size={14} /><span>三席协同策略</span>
+            </button>
+            <button type="button" className={`settings-tab-btn ${activeTab === 'knowledge' ? 'active' : ''}`} onClick={() => setActiveTab('knowledge')}>
+              <BookOpen size={14} /><span>知识库与提示词包</span>
+            </button>
             <button type="button" className={`settings-tab-btn ${activeTab === 'preferences' ? 'active' : ''}`} onClick={() => setActiveTab('preferences')}>
               <SlidersHorizontal size={14} /><span>工作台偏好</span>
             </button>
@@ -224,11 +287,6 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             <button type="button" className={`settings-tab-btn ${activeTab === 'data' ? 'active' : ''}`} onClick={() => setActiveTab('data')}>
               <FolderOpen size={14} /><span>数据与档案</span>
             </button>
-            <button type="button" className={`settings-tab-btn ${activeTab === 'providers' ? 'active' : ''}`} onClick={() => setActiveTab('providers')}>
-              <Cpu size={14} /><span>AI 模型接入</span>
-            </button>
-            <button type="button" className={`settings-tab-btn ${activeTab === 'seats' ? 'active' : ''}`} onClick={() => setActiveTab('seats')}>三席协同策略</button>
-            <button type="button" className={`settings-tab-btn ${activeTab === 'knowledge' ? 'active' : ''}`} onClick={() => setActiveTab('knowledge')}>知识库与提示词包</button>
             <button type="button" className={`settings-tab-btn ${activeTab === 'diagnostics' ? 'active' : ''}`} onClick={() => setActiveTab('diagnostics')}>
               <Activity size={14} /><span>诊断与支持</span>
             </button>
@@ -251,20 +309,22 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           ) : config ? (
             <>
               {activeTab === 'providers' && (
-                <div className="settings-tab-pane settings-combined-pane">
-                  <TabProviders config={config} onChange={setConfig} />
-                  <TabHealth config={config} onChange={setConfig} savedConfig={initialConfig} runtimeRules={configView?.runtime_unit_rules} />
-                </div>
+                <TabProviders
+                  config={config}
+                  onChange={setConfig}
+                  saving={saving}
+                  onSaveAndApply={(providerKey) => void handleSave(true, providerKey)}
+                />
               )}
               {activeTab === 'seats' && <TabSeats config={config} onChange={setConfig} />}
               {activeTab === 'knowledge' && <TabKnowledge />}
-              {activeTab === 'diagnostics' && <TabDiagnostics config={config} />}
-              {activeTab === 'about' && (
+              {activeTab === 'diagnostics' && (
                 <div className="settings-tab-pane settings-combined-pane">
-                  <TabAbout />
-                  <TabLicense />
+                  <TabHealth config={config} onChange={setConfig} savedConfig={initialConfig} runtimeRules={configView?.runtime_unit_rules} />
+                  <TabDiagnostics config={config} />
                 </div>
               )}
+              {activeTab === 'about' && <TabAbout />}
             </>
           ) : (
             <div className="settings-detail-2">
@@ -304,7 +364,7 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 <button
                   type="button"
                   className="btn btn-sm btn-primary settings-detail-6"
-                  onClick={handleSave}
+                  onClick={() => void handleSave(false)}
                   disabled={saving || !isModified || loading}
 
                 >

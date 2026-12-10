@@ -360,11 +360,23 @@ def normalize_review_verdict(
         verified_hard = []
         for issue in hard_issues:
             try:
-                if issue.get('kind') == 'compatibility' or not issue.get('basis_refs'):
+                if issue.get('kind') == 'compatibility':
                     raise ValueError('常规反畏不构成硬门')
-                for ref in issue['basis_refs']:
-                    _review_basis_value(ref, workbench_context)
-                verified_hard.append(issue)
+                has_concrete_candidate_hazard = (
+                    issue.get('kind') in ('dose_unit', 'toxicity', 'internal_conflict')
+                    and bool(str(issue.get('target') or '').strip())
+                    and bool(str(issue.get('description') or '').strip())
+                )
+                if issue.get('basis_refs'):
+                    for ref in issue['basis_refs']:
+                        _review_basis_value(ref, workbench_context)
+                    verified_hard.append(issue)
+                elif has_concrete_candidate_hazard:
+                    # 社区版允许审核席针对候选本身明确可定位的剂量超量、毒性或内部冲突行使硬拦截，
+                    # 不因缺少外部知识库条文 ID 而吞掉审核裁决。
+                    verified_hard.append(issue)
+                else:
+                    raise ValueError('缺少可核验硬依据')
             except (KeyError, IndexError, TypeError, ValueError):
                 warning_issues.append(issue)
         hard_issues = verified_hard
@@ -398,7 +410,15 @@ def normalize_review_verdict(
 
     # 2. 模型主张 hard_stop
     elif raw_decision_str == Decision.HARD_STOP.value:
-        has_hard_with_basis = any(bool(i.get("basis_refs")) for i in hard_issues)
+        has_hard_with_basis = any(
+            bool(i.get("basis_refs"))
+            or (
+                i.get("kind") in ("dose_unit", "toxicity", "internal_conflict")
+                and bool(str(i.get("target") or "").strip())
+                and bool(str(i.get("description") or "").strip())
+            )
+            for i in hard_issues
+        )
         if has_hard_with_basis or hard_rule_hit:
             effective_decision = Decision.HARD_STOP.value
             normalization_reason = "模型主张硬停止且具备明确硬风险依据"
@@ -447,7 +467,15 @@ def normalize_review_verdict(
         )
 
     # ---------------- 标头计算（SPEC §4.2 权威真值表） ----------------
-    hard_issues_with_basis = [i for i in hard_issues if i.get("basis_refs")]
+    hard_issues_with_basis = [
+        i for i in hard_issues
+        if i.get("basis_refs")
+        or (
+            i.get("kind") in ("dose_unit", "toxicity", "internal_conflict")
+            and bool(str(i.get("target") or "").strip())
+            and bool(str(i.get("description") or "").strip())
+        )
+    ]
     raw_band_candidate = str(review.get("band") or "").lower().strip()
 
     if hard_rule_hit:

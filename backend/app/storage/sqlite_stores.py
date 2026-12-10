@@ -22,6 +22,16 @@ def _database(db, client):
     return db if db is not None else (client.db if client is not None else None)
 
 
+def _ensure_profile_row(conn, profile_id):
+    if not profile_id:
+        return
+    now = timestamp()
+    conn.execute(
+        "INSERT OR IGNORE INTO profiles(profile_id, display_name, metadata_json, status, created_at, updated_at) VALUES (?, ?, ?, 'provisional', ?, ?)",
+        (profile_id, '未归档分析', json.dumps({'profile_id': profile_id, 'provisional': True}, ensure_ascii=False), now, now),
+    )
+
+
 class SQLiteOperatorProfileStore(ProfileDocuments):
     def __init__(self, db=None, client=None, uri=None):
         self._db = _database(db, client)
@@ -30,10 +40,17 @@ class SQLiteOperatorProfileStore(ProfileDocuments):
     @property
     def db(self): return self._db if self._db is not None else get_default_db()
 
+    def ensure_provisional_profile(self, profile_id):
+        if not profile_id:
+            return
+        validate_id(profile_id, 'profile_id')
+        with self.db.transaction() as conn:
+            _ensure_profile_row(conn, profile_id)
+
     def get_profile(self, profile_id):
         validate_id(profile_id, 'profile_id')
         with self.db.transaction() as conn:
-            row = conn.execute('SELECT metadata_json FROM profiles WHERE profile_id=?', (profile_id,)).fetchone()
+            row = conn.execute("SELECT metadata_json FROM profiles WHERE profile_id=? AND status != 'provisional'", (profile_id,)).fetchone()
             return json.loads(row[0]) if row else None
 
     def save_profile(self, profile_id, profile_data):
@@ -57,7 +74,7 @@ class SQLiteOperatorProfileStore(ProfileDocuments):
 
     def list_profiles(self, include_test_scopes=False, limit=100):
         with self.db.transaction() as conn:
-            records = [json.loads(row[0]) for row in conn.execute('SELECT metadata_json FROM profiles')]
+            records = [json.loads(row[0]) for row in conn.execute("SELECT metadata_json FROM profiles WHERE status != 'provisional'")]
         records = [p for p in records if include_test_scopes or not self.uri.is_test_scoped(p['profile_id'])]
         for record in records:
             record.setdefault('archive_state', 'unfinished')
