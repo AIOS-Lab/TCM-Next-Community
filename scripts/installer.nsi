@@ -33,7 +33,7 @@ RequestExecutionLevel user
 !define MUI_FINISHPAGE_TITLE "${APP_NAME} 安装完成"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchInstalledApp
-!define MUI_FINISHPAGE_RUN_TEXT "立即启动 ${APP_NAME}（自动打开浏览器工作台）"
+!define MUI_FINISHPAGE_RUN_TEXT "立即启动 ${APP_NAME}（独立桌面窗口）"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${LICENSE_FILE}"
@@ -60,13 +60,13 @@ Section "主程序（必选）" SecMain
   ; 创建独立数据目录（%LOCALAPPDATA%\TCM-Next-Community\data）
   CreateDirectory "$LOCALAPPDATA\${APP_ID}\data"
 
-  ; 写入无黑框启动脚本（指向独立用户数据目录，升级重装不丢档）
+  ; 写入无黑框启动脚本（指向独立用户数据目录 + --app-window 独立桌面窗口，关窗自动退出）
   FileOpen $0 "$INSTDIR\launch_installed.vbs" w
   FileWrite $0 'Set fso = CreateObject("Scripting.FileSystemObject")$\r$\n'
   FileWrite $0 'Set sh = CreateObject("WScript.Shell")$\r$\n'
   FileWrite $0 'appDir = fso.GetParentFolderName(WScript.ScriptFullName)$\r$\n'
   FileWrite $0 'dataDir = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\${APP_ID}\data"$\r$\n'
-  FileWrite $0 'cmd = Chr(34) & appDir & "\tcm-next-community.exe" & Chr(34) & " --host 127.0.0.1 --port 18000 --data-dir " & Chr(34) & dataDir & Chr(34)$\r$\n'
+  FileWrite $0 'cmd = Chr(34) & appDir & "\tcm-next-community.exe" & Chr(34) & " --host 127.0.0.1 --port 18000 --app-window --data-dir " & Chr(34) & dataDir & Chr(34)$\r$\n'
   FileWrite $0 'sh.CurrentDirectory = appDir$\r$\n'
   FileWrite $0 'sh.Run cmd, 0, False$\r$\n'
   FileClose $0
@@ -75,7 +75,7 @@ Section "主程序（必选）" SecMain
   FileOpen $0 "$INSTDIR\start_installed.bat" w
   FileWrite $0 '@echo off$\r$\n'
   FileWrite $0 'cd /d "%~dp0"$\r$\n'
-  FileWrite $0 '"%~dp0tcm-next-community.exe" --host 127.0.0.1 --port 18000 --data-dir "%LOCALAPPDATA%\${APP_ID}\data" %*$\r$\n'
+  FileWrite $0 '"%~dp0tcm-next-community.exe" --host 127.0.0.1 --port 18000 --app-window --data-dir "%LOCALAPPDATA%\${APP_ID}\data" %*$\r$\n'
   FileWrite $0 'if errorlevel 1 pause$\r$\n'
   FileClose $0
 
