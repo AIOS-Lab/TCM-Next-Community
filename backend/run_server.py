@@ -2,10 +2,30 @@
 import argparse
 import os
 from pathlib import Path
+import socket
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
+
+
+def _is_tcm_healthy(host: str, port: int, timeout: float = 0.8) -> bool:
+    try:
+        with urllib.request.urlopen(f'http://{host}:{port}/api/v1/system/health', timeout=timeout) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def _port_is_free(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind((host, port))
+            return True
+        except OSError:
+            return False
 
 
 def main(argv=None):
@@ -17,6 +37,25 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error('port must be between 1 and 65535')
+
+    # If TCM-Next is already running on the target port, immediately open the browser and exit cleanly.
+    if _is_tcm_healthy(args.host, args.port):
+        if not args.no_browser:
+            webbrowser.open(f'http://{args.host}:{args.port}')
+        return 0
+
+    # If the target port is occupied by another application, pick the next free port in range.
+    port = args.port
+    if not _port_is_free(args.host, port):
+        for candidate in range(args.port + 1, min(args.port + 21, 65536)):
+            if _is_tcm_healthy(args.host, candidate):
+                if not args.no_browser:
+                    webbrowser.open(f'http://{args.host}:{candidate}')
+                return 0
+            if _port_is_free(args.host, candidate):
+                port = candidate
+                break
+
     root = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[1]
     os.environ.setdefault('TCM_PROJECT_ROOT', str(root))
     if args.data_dir:
@@ -29,11 +68,16 @@ def main(argv=None):
 
     if not args.no_browser and config_manager.config.server.auto_open_browser:
         def open_browser():
-            time.sleep(1.2)
-            webbrowser.open(f'http://127.0.0.1:{args.port}')
+            for _ in range(50):
+                if _is_tcm_healthy(args.host, port, timeout=0.5):
+                    webbrowser.open(f'http://{args.host}:{port}')
+                    return
+                time.sleep(0.3)
+            webbrowser.open(f'http://{args.host}:{port}')
         threading.Thread(target=open_browser, daemon=True).start()
-    uvicorn.run(app, host=args.host, port=args.port)
+    uvicorn.run(app, host=args.host, port=port)
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

@@ -79,9 +79,12 @@ def main(argv=None):
             parser.error(f'output package already exists: {package}')
     with tempfile.TemporaryDirectory(prefix='tcm-portable-') as temp:
         work = Path(temp)
+        icon_file = ROOT / 'scripts/tcm-next.ico'
         command = [sys.executable, '-m', 'PyInstaller', '--onedir', '--noconfirm', '--name', 'tcm-next-community',
                    '--paths', str(ROOT / 'backend'), '--distpath', str(work / 'dist'),
                    '--workpath', str(work / 'build'), '--specpath', str(work)]
+        if icon_file.is_file():
+            command.extend(['--icon', str(icon_file)])
         for name in ('uvicorn', 'fastapi', 'pydantic', 'sqlite3', 'httpx', 'anyio', 'starlette', 'app'):
             command.extend(['--hidden-import', name])
             if name != 'sqlite3':
@@ -103,6 +106,8 @@ def main(argv=None):
             destination = staged / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, destination)
+        if icon_file.is_file():
+            shutil.copy2(icon_file, staged / 'tcm-next.ico')
         (staged / 'start_portable.bat').write_text('@echo off\ncd /d "%~dp0"\n"%~dp0tcm-next-community.exe" --host 127.0.0.1 --port 18000 %*\nif errorlevel 1 pause\n', encoding='utf-8')
         run([sys.executable, str(ROOT / 'scripts/release_audit.py'), '--target', str(staged)])
         sums = []
@@ -130,15 +135,19 @@ def main(argv=None):
             setup_exe = output / f'{package.name}-setup.exe'
             if setup_exe.exists():
                 setup_exe.unlink()
-            run([
+            nsi_cmd = [
                 makensis,
                 '/INPUTCHARSET', 'UTF8',
                 f'/DAPP_VERSION={args.version}',
                 f'/DSOURCE_DIR={package}',
                 f'/DOUTPUT_FILE={setup_exe}',
                 f'/DLICENSE_FILE={ROOT / "LICENSE"}',
-                str(nsi),
-            ])
+            ]
+            icon_file = ROOT / 'scripts/tcm-next.ico'
+            if icon_file.is_file():
+                nsi_cmd.append(f'/DICON_FILE={icon_file}')
+            nsi_cmd.append(str(nsi))
+            run(nsi_cmd)
             release_sums.append(f'{sha256_file(setup_exe)}  {setup_exe.name}')
             print(f'NSIS Installer: {setup_exe}')
 

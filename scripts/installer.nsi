@@ -24,6 +24,10 @@ InstallDirRegKey HKCU "${UNINST_REG_KEY}" "InstallLocation"
 RequestExecutionLevel user
 
 !define MUI_ABORTWARNING
+!ifdef ICON_FILE
+  !define MUI_ICON "${ICON_FILE}"
+  !define MUI_UNICON "${ICON_FILE}"
+!endif
 !define MUI_WELCOMEPAGE_TITLE "欢迎安装 ${APP_NAME} v${APP_VERSION}"
 !define MUI_WELCOMEPAGE_TEXT "TCM-Next 社区版是一款开源多代理协同中医研析工作台。$\r$\n$\r$\n本安装向导采用当前用户目录安装（无需管理员权限），您的个人健康档案与配置将独立保存在 %LOCALAPPDATA%\${APP_ID}\data，后续升级或重装均不会丢失数据。"
 !define MUI_FINISHPAGE_TITLE "${APP_NAME} 安装完成"
@@ -77,9 +81,9 @@ Section "主程序（必选）" SecMain
 
   ; 创建桌面快捷方式与开始菜单快捷方式
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
-  CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$SYSDIR\wscript.exe" '"$INSTDIR\launch_installed.vbs"' "$INSTDIR\tcm-next-community.exe" 0
-  CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$SYSDIR\wscript.exe" '"$INSTDIR\launch_installed.vbs"' "$INSTDIR\tcm-next-community.exe" 0
-  CreateShortCut "$SMPROGRAMS\${APP_NAME}\启动（带日志窗口）.lnk" "$INSTDIR\start_installed.bat" "" "$INSTDIR\tcm-next-community.exe" 0
+  CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$SYSDIR\wscript.exe" '"$INSTDIR\launch_installed.vbs"' "$INSTDIR\tcm-next.ico" 0
+  CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$SYSDIR\wscript.exe" '"$INSTDIR\launch_installed.vbs"' "$INSTDIR\tcm-next.ico" 0
+  CreateShortCut "$SMPROGRAMS\${APP_NAME}\启动（带日志窗口）.lnk" "$INSTDIR\start_installed.bat" "" "$INSTDIR\tcm-next.ico" 0
   CreateShortCut "$SMPROGRAMS\${APP_NAME}\卸载 ${APP_NAME}.lnk" "$INSTDIR\Uninstall.exe"
 
   ; 写入卸载程序与系统「应用和功能」注册表
@@ -91,7 +95,7 @@ Section "主程序（必选）" SecMain
   WriteRegStr HKCU "${UNINST_REG_KEY}" "Publisher" "${APP_PUBLISHER}"
   WriteRegStr HKCU "${UNINST_REG_KEY}" "URLInfoAbout" "${APP_URL}"
   WriteRegStr HKCU "${UNINST_REG_KEY}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "${UNINST_REG_KEY}" "DisplayIcon" "$INSTDIR\tcm-next-community.exe"
+  WriteRegStr HKCU "${UNINST_REG_KEY}" "DisplayIcon" "$INSTDIR\tcm-next.ico"
   WriteRegStr HKCU "${UNINST_REG_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINST_REG_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINST_REG_KEY}" "NoRepair" 1
