@@ -36,6 +36,7 @@ config/app_config.local.json
 # Build & Packaging artifacts
 build/
 dist/
+.wrangler/
 *.spec
 TCM-Next-Community-v*-win64/
 SHA256SUMS.txt

@@ -142,7 +142,7 @@ describe('SettingsModal 组件契约与交互测试', () => {
 
   it('目录无响应时静默使用内置平台，并回填接口与双模型', async () => {
     render(<SettingsModal isOpen onClose={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: '选用DeepSeek' }));
+    fireEvent.click(await screen.findByRole('button', { name: /选用DeepSeek/ }));
     expect(screen.getByLabelText('服务接口地址 (API Base)')).toHaveProperty('value', 'https://api.deepseek.com/v1');
     expect(screen.getByLabelText('对话模型名称 (Chat)')).toHaveProperty('value', 'deepseek-chat');
     expect(screen.getByLabelText('深度思考模型名称 (Reasoner)')).toHaveProperty('value', 'deepseek-reasoner');
