@@ -76,14 +76,33 @@
 
 ## 🚀 3 分钟快速开始
 
-### 方式一：Windows 绿色免安装包（推荐）
+### 方式一：Windows 安装版（推荐新手）
 
-1. 下载 Windows 绿色目录包并解压至任意可写目录；
-2. 双击 `start_portable.bat`，浏览器自动打开本地工作台（`http://127.0.0.1:18000`）；
-3. 确认免责声明，在「设置」中填入您自备的 OpenAI 兼容模型地址、模型名与 API Key，测试连接通过即可使用。
+1. 从 [官网下载页](https://tcm.prismos.org/) 或 [GitHub Releases](https://github.com/AIOS-Lab/TCM-Next-Community/releases) 下载 **`TCM-Next-Community-v0.1.0-win64-setup.exe`**；
+2. 双击安装（采用当前用户目录安装，无需管理员权限；若 Windows SmartScreen 弹出未签名提示，点「更多信息」→「仍要运行」即可）；
+3. 安装完成自动创建桌面图标与开始菜单入口，您的健康档案独立存放在 `%LOCALAPPDATA%\TCM-Next-Community\data`，后续升级重装不会丢失；
+4. 点击桌面「TCM-Next 社区版」图标启动，浏览器将自动打开 `http://127.0.0.1:18000`。
+
+### 方式二：Windows 绿色免安装包（ZIP）
+
+1. 下载 **`TCM-Next-Community-v0.1.0-win64.zip`** 并解压至任意可写目录；
+2. 双击 `start_portable.bat`，浏览器自动打开本地工作台（`http://127.0.0.1:18000`），全部数据保存在解压目录同级 `./data/local.db`。
+
+### 🤖 零基础代装：复制指令给本地 AI Agent 自动完成安装
+
+如果您不熟悉下载、解压或创建桌面快捷方式，直接复制下面这段指令发给您电脑上的 **WorkBuddy / 豆包 / OpenClaw / Claude Code** 等本地 Agent，它会全程替您下载校验、完成安装并建好桌面图标：
+
+```text
+请帮我安装开源中医研析软件「TCM-Next 社区版」（Windows x64）：
+1. 访问 https://github.com/AIOS-Lab/TCM-Next-Community/releases/latest（或 https://tcm.prismos.org/ ），优先下载最新的 Windows 安装包（*-win64-setup.exe）以及 SHA256SUMS.txt；如果网络受限无法下载安装版，则改下载免安装便携包（*-win64.zip）。
+2. 核对下载文件的 SHA-256 校验值与 SHA256SUMS.txt 一致后：
+   - 若为安装版（setup.exe），请运行静默或向导安装到当前用户目录（无需管理员权限），确保桌面已生成「TCM-Next 社区版」快捷方式；
+   - 若为便携包（.zip），请解压到 %LOCALAPPDATA%\Programs\TCM-Next-Community，并在桌面为其中的 start_portable.bat 创建名为「TCM-Next 社区版」的快捷方式。
+3. 启动程序并确认 http://127.0.0.1:18000/api/v1/system/health 返回正常，然后告诉我如何在浏览器中开始使用。
+```
 
 <details>
-<summary><b>方式二：源码启动与扩展文档（点击展开）</b></summary>
+<summary><b>方式三：源码启动与扩展文档（点击展开）</b></summary>
 
 准备 Python 3.12+ 与 Node.js，安装后端依赖并构建前端：
 

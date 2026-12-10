@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,11 +18,42 @@ def run(command, cwd=ROOT):
     subprocess.run(command, cwd=cwd, check=True)
 
 
+def find_makensis():
+    found = shutil.which('makensis') or shutil.which('makensis.exe')
+    if found:
+        return found
+    for candidate in (
+        Path(r'C:\Program Files (x86)\NSIS\makensis.exe'),
+        Path(r'C:\Program Files\NSIS\makensis.exe'),
+    ):
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def sha256_file(path: Path) -> str:
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def build_zip(source_dir: Path, zip_path: Path):
+    if zip_path.exists():
+        zip_path.unlink()
+    with zipfile.ZipFile(zip_path, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for file_path in sorted(source_dir.rglob('*')):
+            if file_path.is_file():
+                arcname = f'{source_dir.name}/{file_path.relative_to(source_dir).as_posix()}'
+                zf.write(file_path, arcname)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--skip-frontend', action='store_true')
     parser.add_argument('--output-dir', type=Path, default=ROOT / 'dist')
     parser.add_argument('--version', default='0.1.0')
+    parser.add_argument('--overwrite', action='store_true', help='Replace existing output directory/archives')
+    parser.add_argument('--skip-zip', action='store_true', help='Skip creating the portable .zip archive')
+    parser.add_argument('--skip-installer', action='store_true', help='Skip creating the NSIS setup .exe')
     args = parser.parse_args(argv)
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z._-]*', args.version):
         parser.error('version must contain only letters, digits, dots, underscores and hyphens')
@@ -41,7 +73,10 @@ def main(argv=None):
     output.mkdir(parents=True, exist_ok=True)
     package = output / f'TCM-Next-Community-v{args.version}-win64'
     if package.exists():
-        parser.error(f'output package already exists: {package}')
+        if args.overwrite:
+            shutil.rmtree(package)
+        else:
+            parser.error(f'output package already exists: {package}')
     with tempfile.TemporaryDirectory(prefix='tcm-portable-') as temp:
         work = Path(temp)
         command = [sys.executable, '-m', 'PyInstaller', '--onedir', '--noconfirm', '--name', 'tcm-next-community',
@@ -73,11 +108,45 @@ def main(argv=None):
         sums = []
         for path in sorted(staged.rglob('*')):
             if path.is_file():
-                with path.open('rb') as stream:
-                    digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-                sums.append(f'{digest}  {path.relative_to(staged).as_posix()}')
+                sums.append(f'{sha256_file(path)}  {path.relative_to(staged).as_posix()}')
         (staged / 'SHA256SUMS.txt').write_text('\n'.join(sums) + '\n', encoding='utf-8')
         shutil.copytree(staged, package)
+
+    release_sums = []
+    if not args.skip_zip:
+        zip_path = output / f'{package.name}.zip'
+        build_zip(package, zip_path)
+        release_sums.append(f'{sha256_file(zip_path)}  {zip_path.name}')
+        print(f'Portable ZIP: {zip_path}')
+
+    if not args.skip_installer:
+        nsi = ROOT / 'scripts/installer.nsi'
+        makensis = find_makensis()
+        if not makensis:
+            print('WARNING: makensis not found; skipping NSIS installer build.')
+        elif not nsi.is_file():
+            print(f'WARNING: {nsi} not found; skipping NSIS installer build.')
+        else:
+            setup_exe = output / f'{package.name}-setup.exe'
+            if setup_exe.exists():
+                setup_exe.unlink()
+            run([
+                makensis,
+                '/INPUTCHARSET', 'UTF8',
+                f'/DAPP_VERSION={args.version}',
+                f'/DSOURCE_DIR={package}',
+                f'/DOUTPUT_FILE={setup_exe}',
+                f'/DLICENSE_FILE={ROOT / "LICENSE"}',
+                str(nsi),
+            ])
+            release_sums.append(f'{sha256_file(setup_exe)}  {setup_exe.name}')
+            print(f'NSIS Installer: {setup_exe}')
+
+    if release_sums:
+        sums_file = output / 'SHA256SUMS.txt'
+        sums_file.write_text('\n'.join(release_sums) + '\n', encoding='utf-8')
+        print(f'Release SHA256SUMS: {sums_file}')
+
     print(f'Portable package: {package}')
     return 0
 
