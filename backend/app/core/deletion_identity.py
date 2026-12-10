@@ -7,23 +7,36 @@ import secrets
 import time
 import uuid
 
+import os
+from pathlib import Path
+
 from app.core.config_manager import PROJECT_ROOT
 from app.storage.profile_barrier import strict_json, digest
 
 
-KEY_FILE = PROJECT_ROOT / "config" / "profile-deletion-identity.json"
+def _key_file() -> Path:
+    data_dir = os.environ.get("TCM_COMMUNITY_DATA_DIR") or os.environ.get("TCM_DATA_DIR")
+    if data_dir:
+        data_root = Path(data_dir)
+    else:
+        try:
+            from app.storage.sqlite_db import get_default_db
+            data_root = get_default_db().db_path.resolve().parent
+        except Exception:
+            data_root = PROJECT_ROOT / "data"
+    return data_root / "config" / "profile-deletion-identity.json"
 
 
 def initialize():
-    if not KEY_FILE.exists():
+    key_file = _key_file()
+    if not key_file.exists():
         value = {"schema_version": "profile_deletion_identity.v1", "instance_id": str(uuid.uuid4()),
                  "key_id": "v1", "keys": {"v1": secrets.token_hex(32)}}
-        KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        key_file.parent.mkdir(parents=True, exist_ok=True)
         try:
-            with open(KEY_FILE, "x", encoding="utf-8") as stream:
+            with open(key_file, "x", encoding="utf-8") as stream:
                 json.dump(value, stream, ensure_ascii=False)
                 stream.flush()
-                import os
                 os.fsync(stream.fileno())
         except FileExistsError:
             pass
@@ -31,7 +44,7 @@ def initialize():
 
 
 def read_identity():
-    data = strict_json(KEY_FILE.read_bytes())
+    data = strict_json(_key_file().read_bytes())
     if set(data) != {"schema_version", "instance_id", "key_id", "keys"} or data["schema_version"] != "profile_deletion_identity.v1":
         raise ValueError("删除签名身份损坏")
     uuid.UUID(data["instance_id"])

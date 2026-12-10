@@ -65,10 +65,13 @@ def _enrich_formula_classic_evidence(evidence: Optional[Dict[str, Any]], inferen
     existing_items = list(out.get("items") or [])
     existing_ids = {str(it.get("id") or "") for it in existing_items if isinstance(it, dict)}
     added = []
+    neg_pat = re.compile(rf"(?:不可|切忌|禁用|勿用|忌用)[^。；！？]{{0,8}}{re.escape(core_name)}")
     for item in res.items:
         text = str(item.get("original_text") or item.get("content") or "").strip()
         formula = str(item.get("formula_name") or "").strip()
         if not text or (core_name not in formula and core_name not in text):
+            continue
+        if formula != core_name and neg_pat.search(text):
             continue
         ev_id = f"ev-classic-{item.get('id') or hashlib.sha256(text.encode('utf-8')).hexdigest()[:10]}"
         if ev_id in existing_ids:

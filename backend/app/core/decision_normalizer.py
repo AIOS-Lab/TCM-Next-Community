@@ -541,6 +541,9 @@ def normalize_review_verdict(
     if has_hard_risk or issue_demands_stop:
         candidate_disposition = "hard_stop"
         review_action = "hard_stop"
+        if has_hard_risk:
+            effective_decision = Decision.HARD_STOP.value
+            final_band = "red"
     elif effective_decision == Decision.HARD_STOP.value:
         # 无硬依据的模型硬停已在上方降级为 low_confidence，此处不再按硬停处置
         candidate_disposition = "accept"

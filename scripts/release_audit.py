@@ -7,6 +7,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SKIP = {'.git', '.internal-docs', 'node_modules', '__pycache__', '.pytest_cache'}
 BINARY = {'.png', '.jpg', '.jpeg', '.gif', '.ico', '.webp', '.woff', '.woff2', '.ttf', '.eot', '.pdf', '.db', '.sqlite', '.sqlite3', '.pyc', '.exe', '.dll', '.zip', '.pyd'}
+FORBIDDEN_FILENAMES = {'profile-deletion-identity.json'}
 LITERALS = {
     'private-service-port': ['127.0.0.1:' + str(p) for p in (3425, 1933, 8317)],
     'private-service-config': ['ov-' + 'tcm.conf'],
@@ -30,6 +31,8 @@ def audit(target):
             if path.is_symlink():
                 continue
             label = str(path.relative_to(target))
+            if name in FORBIDDEN_FILENAMES and not label.replace('\\', '/').startswith('data/config/'):
+                findings.append((label, 0, 'runtime-identity-secret'))
             for rule, values in LITERALS.items():
                 if any(value in label for value in values):
                     findings.append((label, 0, rule))
