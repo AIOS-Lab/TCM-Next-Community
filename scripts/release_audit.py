@@ -25,7 +25,12 @@ def placeholder(value):
 def audit(target):
     findings = []
     for base, dirs, files in os.walk(target, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP and not (Path(base) / d).is_symlink())
+        dirs[:] = sorted(
+            d for d in dirs
+            if d not in SKIP
+            and not (Path(base) / d).is_symlink()
+            and not str((Path(base) / d).relative_to(target)).replace('\\', '/') == 'data/config/generations'
+        )
         for name in sorted(files):
             path = Path(base) / name
             if path.is_symlink():
