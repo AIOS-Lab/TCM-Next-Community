@@ -1,0 +1,154 @@
+name: Sync GitHub Release to Cloudflare R2 and KV
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to sync (e.g. V0.1.1-1213.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sync-to-cloudflare:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BUCKET: tcm-next-releases
+      KV_NAMESPACE_ID: 642e6f07137c45b5b7c4ca4c8248d64c
+      LANZOU_FOLDER_URL: https://prismos.lanzoub.com/b01gijqr5e
+      LANZOU_PASSWORD: tcm
+    steps:
+      - name: Validate Cloudflare secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID repository secret."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Wrangler
+        run: npm install -g wrangler@4
+
+      - name: Fetch release metadata and download assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          TAG="${INPUT_TAG:-$EVENT_TAG}"
+          VERSION="${TAG#v}"
+          VERSION="${VERSION#V}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+          mkdir -p release_assets
+          gh release view "$TAG" --repo "${{ github.repository }}" --json tagName,body,assets > release_meta.json
+          gh release download "$TAG" --repo "${{ github.repository }}" --dir release_assets --pattern "*-win64-setup.exe" --pattern "*-win64.zip" --pattern "SHA256SUMS.txt"
+          ls -la release_assets
+
+      - name: Upload assets to Cloudflare R2
+        run: |
+          for file in release_assets/*; do
+            name="$(basename "$file")"
+            echo "Uploading $VERSION/$name to R2 bucket $R2_BUCKET..."
+            wrangler r2 object put "$R2_BUCKET/$VERSION/$name" --file "$file" --remote
+          done
+
+      - name: Update Cloudflare KV manifest:v1
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, subprocess
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          version = os.environ["VERSION"]
+          repo = "${{ github.repository }}"
+          assets_dir = Path("release_assets")
+
+          setup_files = list(assets_dir.glob("*-win64-setup.exe"))
+          zip_files = list(assets_dir.glob("*-win64.zip"))
+          if not setup_files or not zip_files:
+              raise SystemExit("Missing setup.exe or portable.zip in release_assets")
+
+          setup_path = setup_files[0]
+          zip_path = zip_files[0]
+
+          def file_info(path: Path):
+              h = hashlib.sha256()
+              with path.open("rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return {
+                  "filename": path.name,
+                  "size_bytes": path.stat().st_size,
+                  "sha256": h.hexdigest(),
+              }
+
+          setup_info = file_info(setup_path)
+          zip_info = file_info(zip_path)
+
+          meta = json.loads(Path("release_meta.json").read_text(encoding="utf-8"))
+          notes_md = (meta.get("body") or "").strip()
+
+          # Preserve existing cloud_version and mirror settings from live KV if available.
+          existing = {}
+          proc = subprocess.run(
+              ["wrangler", "kv", "key", "get", "--namespace-id", os.environ["KV_NAMESPACE_ID"], "--remote", "manifest:v1"],
+              capture_output=True, text=True
+          )
+          if proc.returncode == 0 and proc.stdout.strip():
+              try:
+                  existing = json.loads(proc.stdout)
+              except Exception:
+                  existing = {}
+
+          manifest = {
+              "schema_version": "tcm_manifest.v1",
+              "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "channel": "community",
+              "latest_version": version,
+              "cloud_version": existing.get("cloud_version", "0.0.2"),
+              "min_supported_version": existing.get("min_supported_version", "0.1.0"),
+              "release_notes_md": notes_md,
+              "downloads": {
+                  "win64_installer": {
+                      "url": "https://tcm.prismos.org/dl/latest/win64-setup",
+                      "mirror_cn_url": "https://tcm.prismos.org/dl/mirror/cn-setup",
+                      "mirror_cn_direct_url": os.environ["LANZOU_FOLDER_URL"],
+                      "mirror_cn_password": os.environ["LANZOU_PASSWORD"],
+                      "github_url": f"https://github.com/{repo}/releases/download/{tag}/{setup_info['filename']}",
+                      "filename": setup_info["filename"],
+                      "r2_key": f"{version}/{setup_info['filename']}",
+                      "sha256": setup_info["sha256"],
+                      "size_bytes": setup_info["size_bytes"],
+                  },
+                  "win64_portable": {
+                      "url": "https://tcm.prismos.org/dl/latest/win64",
+                      "mirror_cn_url": "https://tcm.prismos.org/dl/mirror/cn",
+                      "mirror_cn_direct_url": os.environ["LANZOU_FOLDER_URL"],
+                      "mirror_cn_password": os.environ["LANZOU_PASSWORD"],
+                      "github_url": f"https://github.com/{repo}/releases/download/{tag}/{zip_info['filename']}",
+                      "filename": zip_info["filename"],
+                      "r2_key": f"{version}/{zip_info['filename']}",
+                      "sha256": zip_info["sha256"],
+                      "size_bytes": zip_info["size_bytes"],
+                  },
+              },
+              "recalled_versions": existing.get("recalled_versions", []),
+              "download_page_url": "https://tcm.prismos.org/dl",
+          }
+
+          Path("manifest_v1.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+          PY
+          wrangler kv key put --namespace-id "$KV_NAMESPACE_ID" --remote "manifest:v1" --path manifest_v1.json
