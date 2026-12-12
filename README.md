@@ -79,8 +79,8 @@
 
 ### 方式一：Windows 安装版（推荐新手）
 
-1. 下载 **`TCM-Next-Community-v0.1.0-win64-setup.exe`**（35.0 MB）：
-   - **国内高速网盘（蓝奏云）**：[点击下载安装版](https://prismos.lanzoub.com/iZmOP4ja8jbc)（提取码：`tcm`）
+1. 下载最新安装版（`*-win64-setup.exe`，当前最新为 `v0.1.1-1213.1`）：
+   - **国内高速网盘（蓝奏云统一发布目录）**：[打开下载目录](https://prismos.lanzoub.com/b01gijqr5e)（提取码：`tcm`，进入后选择最新版本号对应的 `-win64-setup.exe`）
    - **官网下载页 / R2 直链**：[https://tcm.prismos.org/dl](https://tcm.prismos.org/dl)
    - **GitHub Releases**：[https://github.com/AIOS-Lab/TCM-Next-Community/releases](https://github.com/AIOS-Lab/TCM-Next-Community/releases)
 2. 双击安装（采用当前用户目录安装，无需管理员权限；若 Windows SmartScreen 弹出未签名提示，点「更多信息」→「仍要运行」即可）；
@@ -89,8 +89,8 @@
 
 ### 方式二：Windows 绿色免安装包（ZIP）
 
-1. 下载 **`TCM-Next-Community-v0.1.0-win64.zip`**（45.9 MB）并解压至任意可写目录：
-   - **国内高速网盘（蓝奏云）**：[点击下载便携版](https://prismos.lanzoub.com/iBh8w4ja8qqj)（提取码：`tcm`）
+1. 下载最新免安装便携包（`*-win64.zip`，当前最新为 `v0.1.1-1213.1`）并解压至任意可写目录：
+   - **国内高速网盘（蓝奏云统一发布目录）**：[打开下载目录](https://prismos.lanzoub.com/b01gijqr5e)（提取码：`tcm`，进入后选择最新版本号对应的 `-win64.zip`）
    - **官网下载页 / GitHub Releases**：[https://tcm.prismos.org/dl](https://tcm.prismos.org/dl) · [GitHub Releases](https://github.com/AIOS-Lab/TCM-Next-Community/releases)
 2. 双击 `start_portable.bat`，浏览器自动打开本地工作台（`http://127.0.0.1:18000`），全部数据保存在解压目录同级 `./data/local.db`。
 
