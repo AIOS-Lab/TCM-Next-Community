@@ -1,5 +1,6 @@
 """Baseline confirmation, collection, and final review."""
 
+import logging
 import copy
 import time
 import uuid
@@ -12,6 +13,9 @@ from .facts import (
     FeedbackSessionError, _answer_from_option, _canonical_fact_key, _command,
     _follow_up_fact_whitelist, _is_exclusive_option, _sanitize_follow_up_questions,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class CollectionMixin:
@@ -467,15 +471,22 @@ class CollectionMixin:
         try:
             output = agent_gateway.run_follow_up_surface(payload, invocation_id=invocation_id)
         except ModelSeatFailure as exc:
+            logger.warning("Follow-up surface model failed invocation=%s: %s (%s)", invocation_id, exc, exc.category, exc_info=True)
             rec["model_phase"] = "failed" if exc.category in ("auth", "rate_limit", "malformed_response") else "outcome_unknown"
             raise FeedbackSessionError("工作面生成失败，原状态未被修改", "model_failed", 503) from exc
         except Exception as exc:
+            logger.error("Follow-up surface dependency failed invocation=%s: %s", invocation_id, exc, exc_info=True)
             rec["model_phase"] = "outcome_unknown"
             raise FeedbackSessionError("工作面生成结果不可证，原状态未被修改", "dependency_unready", 503) from exc
         operators = {message.message_id: message.text for message in session.messages if message.role == "operator"}
         existing = {candidate.candidate_id for candidate in session.candidate_changes}
         try:
-            candidates = [CandidateModel.model_validate(item) for item in output["candidate_changes"]]
+            candidates = []
+            for item in output.get("candidate_changes") or []:
+                try:
+                    candidates.append(CandidateModel.model_validate(item))
+                except (ValidationError, TypeError, ValueError) as exc:
+                    logger.warning("Discarding invalid follow-up candidate: %s", type(exc).__name__)
             accepted_candidates = []
             for candidate in candidates:
                 origin = operators.get(candidate.message_id)
@@ -486,11 +497,17 @@ class CollectionMixin:
                     continue
                 accepted_candidates.append(candidate)
             candidates = accepted_candidates
-            proposals = output["time_proposals"]
+            proposals = output.get("time_proposals") or []
             accepted_proposals = []
             for proposal in proposals:
+                from app.domain.feedback import TimeProposalModel
+                try:
+                    proposal = TimeProposalModel.model_validate(proposal).model_dump(mode="json")
+                except (ValidationError, TypeError, ValueError) as exc:
+                    logger.warning("Discarding invalid follow-up time proposal: %s", type(exc).__name__)
+                    continue
                 origin = operators.get(proposal["source_message_id"])
-                if origin is None or proposal["source_snippet"] not in origin:
+                if origin is None or not proposal["source_snippet"] or proposal["source_snippet"] not in origin:
                     # 同理解释性时间提议不能凭空入库；保留操作者已确认的时间事实。
                     continue
                 accepted_proposals.append(proposal)
@@ -498,7 +515,7 @@ class CollectionMixin:
             # 模型输出的结构性瑕疵（如 goal 选项漏写 goal）只剔除该项，
             # 不让整张工作面 503；剔除原因写日志并在界面说明中可见。
             questions, sanitized_text = _sanitize_follow_up_questions(
-                output["questions"], str(output.get("text") or ""))
+                output.get("questions") or [], str(output.get("text") or ""))
             question_fact_keys = {q.get("fact_key") for q in questions if isinstance(q, dict) and q.get("fact_key")}
             # 同一事实键不得同时作为“待问”和“候选”出现；候选不进入事实层，丢弃即可。
             candidates = [c for c in candidates if c.fact_key not in question_fact_keys]
@@ -533,11 +550,7 @@ class CollectionMixin:
             surface = FollowUpSurfaceModel.model_validate(surface_payload)
         except (ValueError, TypeError, KeyError, ValidationError) as exc:
             rec["model_phase"] = "invalid_output"
-            try:
-                with open(r"D:\DEV\TCM-Next\02_外部产物区\follow-up-surface-manager-error.txt", "w", encoding="utf-8") as handle:
-                    handle.write(repr(exc))
-            except OSError:
-                pass
+            logger.warning("Follow-up surface validation failed invocation=%s: %s", invocation_id, exc, exc_info=True)
             raise FeedbackSessionError("工作面输出不符合合同，原状态未被修改", "model_failed", 503) from exc
         if surface_mode == "final_review":
             try:

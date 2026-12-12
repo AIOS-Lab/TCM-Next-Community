@@ -177,7 +177,7 @@ export default function RightSide() {
           : inf
             ? '建议已生成'
             : isFollowUp
-              ? '本次复诊准备中'
+              ? error ? '本次复诊推演未完成' : '本次复诊准备中'
               : '尚无当前建议';
 
   const errorGuide = error ? (() => {
@@ -228,7 +228,7 @@ export default function RightSide() {
       <aside className="col col-side side-decision-panel" data-testid="followup-right-empty">
         {panelHeader}
         <fieldset disabled={bodyDisabled} aria-label="当前档案分析现场" data-record-readonly={recordReadOnly ? 'true' : 'false'} style={{ display: 'contents' }}>
-          <div className="scroll side-decision-body empty-hint">本次复诊生成的新建议将在此显示。</div>
+          <div className="scroll side-decision-body empty-hint">{error ? <div role="alert">{operatorMessage(error)} 请在本次采集区域点击“重新尝试”。</div> : '本次复诊生成的新建议将在此显示。'}</div>
         </fieldset>
       </aside>
     );

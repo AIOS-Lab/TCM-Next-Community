@@ -71,7 +71,14 @@ class HerbItem(BaseModel):
 class GeneratedHerbItem(HerbItem):
     """Strict generation schema; historical HerbItem remains compatible."""
 
-    processing: str = Field(..., min_length=1, description="必填非空炮制规格：生用/炙/炒/煅等")
+    processing: str = Field(default="生用", description="显式强化炮制规格：生/炙/炒/煅等")
+
+    @model_validator(mode="before")
+    @classmethod
+    def default_processing(cls, value):
+        if isinstance(value, dict) and not str(value.get("processing") or "").strip():
+            value = {**value, "processing": "生用"}
+        return value
 
 
 class Derivation(BaseModel):
@@ -95,10 +102,10 @@ class _ReasoningCandidateBase(BaseModel):
     pathogenesis: str = Field(..., description="病机")
     treatment_principle: str = Field(..., description="治法")
     prescription_name: str = Field(..., description="候选方名")
-    herbs: List[HerbItem] = Field(..., min_length=1, description="药味及克重")
-    suggested_doses: int = Field(..., ge=1, description="建议剂数（模型自适应推导，不得套固定区间）")
-    dose_rationale: str = Field(..., description="剂数推导依据 rationale")
-    decoction_instructions: str = Field(..., description="完整煎服法：浸泡时长、具体加水量(ml)、火候与煎煮时长、煎取水量(ml)、每日分服次数与温服/饭前饭后时机、与单味decoction_method一致的特殊煎法顺序、服后调护与停服指征")
+    herbs: List[HerbItem] = Field(default_factory=list, description="药味及克重")
+    suggested_doses: int = Field(default=0, ge=0, description="建议剂数（模型自适应推导，不得套固定区间）")
+    dose_rationale: str = Field(default_factory=str, description="剂数推导依据 rationale")
+    decoction_instructions: str = Field(default_factory=str, description="完整煎服法：浸泡时长、具体加水量(ml)、火候与煎煮时长、煎取水量(ml)、每日分服次数与温服/饭前饭后时机、与单味decoction_method一致的特殊煎法顺序、服后调护与停服指征")
     supporting_facts: List[str] = Field(default_factory=list, description="支持事实")
     unknowns: List[str] = Field(default_factory=list, description="未知项")
     knowledge_refs: List[str] = Field(default_factory=list, description="知识引用")
@@ -122,7 +129,7 @@ ReasoningCandidateV2 = ReasoningCandidate
 
 
 class InitialReasoningCandidate(_ReasoningCandidateBase):
-    herbs: List[GeneratedHerbItem] = Field(..., min_length=1)
+    herbs: List[GeneratedHerbItem] = Field(default_factory=list)
     model_config = {"extra": "forbid"}
 
     differentiation_narrative: str = Field(..., min_length=1, description="完整的自然语言辨证论述")

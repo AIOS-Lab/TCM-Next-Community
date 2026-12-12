@@ -2,6 +2,9 @@
 
 from typing import Any, Dict, List, Optional
 
+from pydantic import Field, field_validator
+from app.core.config_manager import config_manager
+
 from app.core.prompt_bundle import load_bundle
 from app.domain.model_privacy import redact_model_contacts
 from app.domain.feedback import (
@@ -30,11 +33,16 @@ class FollowUpSurfaceRawOutput(FeedbackContractModel):
     管理器的逐项清洗器之前把整张工作面变成 503。
     """
     text: str
-    questions: List[Dict[str, Any]]
-    time_proposals: List[Dict[str, Any]]
-    candidate_changes: List[Dict[str, Any]]
-    summary: Optional[Dict[str, Any]] = None
-    surface_mode: str
+    questions: List[Any] = Field(default_factory=list)
+    time_proposals: List[Any] = Field(default_factory=list)
+    candidate_changes: List[Any] = Field(default_factory=list)
+    summary: Optional[Any] = None
+    surface_mode: str = ""
+
+    @field_validator("questions", "time_proposals", "candidate_changes", mode="before")
+    @classmethod
+    def optional_items(cls, value):
+        return [] if value is None else value
 
 
 def output_json_schema() -> Dict:
@@ -64,6 +72,8 @@ def run_follow_up_surface_agent(payload, *, invocation_id, client):
         "output_schema": {"schema_id": route.schema_id, "json_schema": output_json_schema()},
     })
     result = client.complete(system_text, user_text, response_model=FollowUpSurfaceRawOutput,
-                             model_kind="chat", invocation_id=invocation_id)
+                             model_kind="chat", invocation_id=invocation_id,
+                             timeout=max(60.0, config_manager.config.agents.timeout_ms / 1000.0,
+                                         float(getattr(client, "timeout_ms", None) or 0) / 1000.0))
     return FollowUpSurfaceRawOutput.model_validate(
         result.data.model_dump(mode="json", exclude_unset=True)).model_dump(mode="json", exclude_unset=True)

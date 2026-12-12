@@ -434,13 +434,40 @@ export const createIntakeSlice = ((set, get) => ({
     };
     try {
       const supplementProfileId = normalizePreflightProfileId(activeRound.scope.profileId, activeRound.scope.workflowId);
-      let { status, body } = await postSupplement({
-        request_id: activeRound.id, encounter_id: activeRound.scope.workflowId, profile_id: supplementProfileId,
-        intake_ref: activeRound.intakeRef, input_revision: activeRound.inputRevision,
-        facts: s.captureCurrent, requested_target_keys: requestedTargetKeys,
-      }, s.supplementDeadlineMs);
+      const runOnce = (r: SupplementRound, deadlineMs: number) => postSupplement({
+        request_id: r.id, encounter_id: r.scope.workflowId, profile_id: supplementProfileId,
+        intake_ref: r.intakeRef, input_revision: r.inputRevision,
+        facts: get().captureCurrent, requested_target_keys: requestedTargetKeys,
+      }, deadlineMs);
+      let status = 0;
+      let body: Awaited<ReturnType<typeof postSupplement>>['body'] = {} as never;
+      let timedOut = false;
+      try {
+        ({ status, body } = await runOnce(activeRound, s.supplementDeadlineMs));
+      } catch (err) {
+        if (err instanceof Error && (err.name === 'AbortError' || /timeout/i.test(err.message))) {
+          timedOut = true;
+        } else {
+          fail();
+          return;
+        }
+      }
       let current = get();
       if (!isCurrentSupplement(current, activeRound)) return;
+      if (timedOut || status === 504 || body?.code === 'supplement_timeout') {
+        const retryRound: SupplementRound = { ...activeRound, id: newUuid() };
+        activeRound = retryRound;
+        set({ supplementRound: retryRound, supplementState: 'pending', supplementError: '补充追问超时，正在重试…' });
+        timedOut = false;
+        try {
+          ({ status, body } = await runOnce(activeRound, current.supplementDeadlineMs));
+        } catch {
+          fail('补充追问超时未生成，请点击“重试补问”');
+          return;
+        }
+        current = get();
+        if (!isCurrentSupplement(current, activeRound)) return;
+      }
       if ((status >= 400 || body?.status === 'failed') && body?.code === 'stale_context') {
         const refreshed = await postPreflight(buildPreflightPayload(current));
         current = get();
@@ -453,11 +480,7 @@ export const createIntakeSlice = ((set, get) => ({
           };
           activeRound = nextRound;
           set({ intakeRef: refreshed.body.intake_ref, supplementRound: nextRound });
-          const retried = await postSupplement({
-            request_id: activeRound.id, encounter_id: activeRound.scope.workflowId, profile_id: supplementProfileId,
-            intake_ref: activeRound.intakeRef, input_revision: activeRound.inputRevision,
-            facts: current.captureCurrent, requested_target_keys: requestedTargetKeys,
-          }, current.supplementDeadlineMs);
+          const retried = await runOnce(activeRound, current.supplementDeadlineMs);
           status = retried.status;
           body = retried.body;
           current = get();
@@ -472,7 +495,8 @@ export const createIntakeSlice = ((set, get) => ({
       if (status >= 400 || body?.status === 'failed') {
         fail(body?.code === 'supplement_in_progress' ? '上一笔补问仍在处理，请稍后重试'
           : body?.code === 'stale_context' ? '补问未收到，请重新进入采集'
-            : undefined);
+            : (status === 504 || body?.code === 'supplement_timeout') ? '补充追问超时未生成，请点击“重试补问”'
+              : undefined);
         return;
       }
       if (body?.status !== 'ok' || body.request_id !== activeRound.id || body.encounter_id !== activeRound.scope.workflowId

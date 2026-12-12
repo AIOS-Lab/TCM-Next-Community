@@ -286,6 +286,29 @@ class ScopeMixin:
         if session.intake_command_running:
             return self._stage_conflict(cmd, "workflow_busy", "本轮分析正在处理，请等待结果")
 
+        # Failed runs leave the encounter in a reasoning/review stage. Only a
+        # fresh draft command may restart; running and sealed guards ran above.
+        if (cmd.expected_state is EncounterState.DRAFT
+                and session.state_machine.current_state in {
+                    EncounterState.REASONING_1, EncounterState.REASONING_2,
+                    EncounterState.REVIEW_1, EncounterState.REVIEW_2,
+                }):
+            from app.core.analysis_runs import analysis_runs
+            from app.core.security import get_current_principal_id
+            head = analysis_runs.store.get(
+                principal_id=get_current_principal_id(), profile_id=session.profile_id,
+                episode_id=session.episode_id, workflow_id=cmd.workflow_id,
+            )
+            if (head and head['snapshot']['state'] in {'failed', 'failed_reasoning', 'failed_review'}
+                    and head['command_id'] != cmd.command_id):
+                sm = session.state_machine
+                sm._current_state = EncounterState.DRAFT
+                sm._version += 1
+                sm._retry_count = 0
+                session.intake_review_retry = None
+                session.last_result = None
+                cmd = cmd.model_copy(update={'expected_version': sm.version})
+
         try:
             session.state_machine.validate_expected_state(cmd.expected_state, cmd.expected_version)
         except StateTransitionError as e:

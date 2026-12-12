@@ -342,7 +342,7 @@ export default function GenUIWorkSurface() {
         {!readOnly && (supplementState === 'pending' || supplementState === 'failed' || supplementState === 'invalidated' || (supplementState === 'success' && displayableSupplements.length > 0)) &&
           <section className="stage2-supplement" aria-label="补充追问">
             <header className="stage2-section-heading"><div><b>肆</b><Sparkles size={15} /><h3>AI 补充追问</h3><small>只补固定四诊未覆盖的细节</small></div></header>
-            {supplementState === 'pending' && <div className="stage2-supplement-notice" role="status">正在补充关键细节，可继续录入四诊。</div>}
+            {supplementState === 'pending' && <div className="stage2-supplement-notice" role="status">{supplementError || '正在补充关键细节，可继续录入四诊。'}</div>}
             {(supplementState === 'failed' || supplementState === 'invalidated') && <div className="stage2-supplement-notice" role="status">
               <span>{supplementError ?? '补问暂未就绪，可继续录入四诊。'}</span>
               <button type="button" className="btn btn-sm btn-ghost" disabled={assemblyState === 'assembling'} onClick={() => void retrySupplement()}>重试补问</button>

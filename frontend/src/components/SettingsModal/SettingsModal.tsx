@@ -342,8 +342,8 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <span className="settings-detail-4">{saveSuccessMsg}</span>
             ) : null}
             {isConfigTab && configView ? (
-              <span>保存代：{configView.saved_revision ?? '未知'} · 运行代：{configView.runtime_revision ?? '未知'}
-                {configView.pending_prompt_error ? ' · 提示词切换失败，请检查运行配对' : configView.saved_config_not_effective ? ' · 已保存，但尚未完全生效' : ''}
+              <span>{configView.pending_restart?.length ? '配置已保存，需要重启生效' : configView.saved_config_not_effective ? '配置已保存，但尚未完全生效' : '当前配置已实时生效'}
+                {configView.pending_prompt_error ? ' · 提示词切换失败，请检查运行配对' : ''}
               </span>
             ) : !isConfigTab && !errorMsg && !saveSuccessMsg ? (
               <span>当前分区只读或即时生效，无需统一保存</span>

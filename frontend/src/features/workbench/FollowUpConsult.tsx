@@ -128,6 +128,7 @@ export default function FollowUpConsult({ profileId, sourceEpisodeId, sourceWork
   const [busy, setBusy] = useState(false);
   const [initializing, setInitializing] = useState(false);
   const [error, setError] = useState('');
+  const retryAction = useRef<() => Promise<unknown>>(async () => {});
   const [notice, setNotice] = useState('');
   const [timeDirty, setTimeDirty] = useState(false);
   const autoStarted = useRef(false);
@@ -182,6 +183,7 @@ export default function FollowUpConsult({ profileId, sourceEpisodeId, sourceWork
   };
 
   useEffect(() => {
+    retryAction.current = async () => { setError(''); await reload().catch(err => setError(operatorMessage(err, '复诊会话读取失败'))); };
     void reload().catch((err) => setError(operatorMessage(err, '复诊会话读取失败')));
   }, [feedbackSessionId]);
 
@@ -193,6 +195,7 @@ export default function FollowUpConsult({ profileId, sourceEpisodeId, sourceWork
   }, [session, busy]);
 
   const generateInitialSurface = async (current: FeedbackSession) => {
+    retryAction.current = () => generateInitialSurface(current);
     setInitializing(true);
     setError('');
     setNotice('');
@@ -213,6 +216,7 @@ export default function FollowUpConsult({ profileId, sourceEpisodeId, sourceWork
   };
 
   const regenerateSurface = async () => {
+    retryAction.current = regenerateSurface;
     if (!session) return;
     setBusy(true);
     setError('');
@@ -337,8 +341,10 @@ export default function FollowUpConsult({ profileId, sourceEpisodeId, sourceWork
 
   const startAnalysis = async () => {
     if (!session || inFlight.current) return;
+    retryAction.current = startAnalysis;
     inFlight.current = true;
     setBusy(true); setError(''); setNotice('');
+    useWorkbenchStore.getState().setError(null);
     const navScope = captureAsyncScope();
     // SPEC §3.1 / E12：点击发起即进入三席运行态，不等 freeze/messages/command 返回。
     // 后续任一步失败都必须回退 idle 并给可读错误，不能永久假装运行。
@@ -470,7 +476,8 @@ export default function FollowUpConsult({ profileId, sourceEpisodeId, sourceWork
         if (useWorkbenchStore.getState().finishRunRequest(commandId, undefined, true)) {
           if (!isCurrentNavScope(navScope)) return;
           useWorkbenchStore.getState().setPhase('idle');
-          setError(operatorMessage(err, '复诊分析未受理'));
+          useWorkbenchStore.getState().setError(operatorMessage(err, '复诊分析暂时未能开始，请重新尝试。'));
+        setError(operatorMessage(err, '复诊分析未受理'));
           return;
         }
         throw err;
@@ -510,6 +517,7 @@ export default function FollowUpConsult({ profileId, sourceEpisodeId, sourceWork
       // 任何本地门禁或网络失败都解除运行态；保留答案与输入，允许重试。
       if (isCurrentNavScope(navScope)) {
         useWorkbenchStore.getState().setPhase('idle');
+        useWorkbenchStore.getState().setError(operatorMessage(err, '复诊分析暂时未能开始，请重新尝试。'));
         setError(operatorMessage(err, '复诊分析未受理'));
       }
     } finally {
@@ -614,6 +622,7 @@ export default function FollowUpConsult({ profileId, sourceEpisodeId, sourceWork
         <div className="page-error-summary" role="alert" data-testid="followup-consult-error">
           <div className="page-error-title">本次操作暂时没有完成</div>
           <div>{error}</div>
+          <button type="button" className="btn" disabled={busy || initializing} onClick={() => void retryAction.current()}>重新尝试</button>
           <div className="page-error-next">输入是否保留：当前选择、答案与补充说明仍保留在本次复诊现场。</div>
           <div className="page-error-next">下一步：请重试，或返回上一步核对后再继续。</div>
           <div className="page-error-next">

@@ -286,7 +286,7 @@ class PreflightService:
 
     def _timeout_ms(self) -> int:
         thresholds = config_manager.config.engineering_thresholds
-        timeout = thresholds.get("intake_supplement_timeout_ms", 30000)
+        timeout = thresholds.get("intake_supplement_timeout_ms", 45000)
         routes = config_manager.config.agents.routes
         if routes is not None:
             timeout = min(timeout, routes["intake"].timeout_ms)

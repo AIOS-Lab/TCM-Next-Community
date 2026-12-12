@@ -57,7 +57,7 @@ const prescriptionTab = () => screen.getByRole('tab', { name: '研析结果' });
 it.each(['暂不拟方', '无需新拟方', '不拟方'])('本次%s时不显示夹带的历史药味', (name) => {
   resetTo({ result: { ...samplePack, inference: { ...samplePack.inference, prescription_name: name } }, phase: 'awaiting', recordSelection: null });
   render(<RightSide />);
-  expect(screen.getByText(/本次未拟定可执行的新方/)).toBeTruthy();
+  expect(screen.getByText(/当前四诊信息尚不足以锁定具体方剂/)).toBeTruthy();
   expect(screen.queryByText('生麻黄')).toBeNull();
   expect(screen.queryByRole('heading', { name: /完整药味与煎服说明/ })).toBeNull();
 });

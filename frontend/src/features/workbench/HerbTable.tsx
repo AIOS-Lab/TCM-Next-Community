@@ -1,3 +1,4 @@
+import { isPlaceholderHerb, noCurrentFormulaMessage } from './recommendationDisplay';
 import type { Herb } from '../../types/api';
 
 function text(value: unknown): string {
@@ -12,6 +13,8 @@ function description(value: unknown) {
 }
 
 export default function HerbTable({ herbs }: { herbs: Herb[] }) {
+  herbs = herbs.filter(herb => !isPlaceholderHerb(herb));
+  if (!herbs.length) return <p className="empty-hint">{noCurrentFormulaMessage}</p>;
   const basisCounts = new Map<string, number>();
   for (const h of herbs) {
     const b = description(h.conversion?.basis);

@@ -313,6 +313,8 @@ class SupplementService:
         if not flight.done.wait(max(1, receipt.supplement_timeout_ms) / 1000.0):
             with self._lock:
                 flight.expired = True
+                if self._inflight.get(scope_key) is flight:
+                    self._inflight.pop(scope_key, None)
             return SupplementOutcome(504, {"request_id": request_id, "encounter_id": encounter_id,
                 "status": "failed", "code": "supplement_timeout", "retryable": True})
         with self._lock:

@@ -458,6 +458,10 @@ export default function RailLeft() {
    */
   const unfiledDrafts = localDrafts.filter(({ snapshot }) => snapshot.profileId === null || isPlaceholderProfileIdentity(snapshot.profileId, snapshot.workflowId));
   const drawerProfile = profileList.find(p => p.profile_id === activeDrawerProfileId);
+  useEffect(() => {
+    if (!viewedProfileId || (profileDrawerMode !== 'profile' && phase !== 'closed')) return;
+    void refetchEpisodes();
+  }, [viewedProfileId, profileDrawerMode, drawerScanRevision, phase]);
   const [drawerArchives, setDrawerArchives] = useState<Array<{ eid: string; summary: EpisodeHistorySummaryResponse }>>([]);
   const [archivesLoading, setArchivesLoading] = useState(false);
   useEffect(() => {
@@ -472,7 +476,7 @@ export default function RailLeft() {
       catch { return null; }
     })).then(items => { if (active) { setDrawerArchives(items.filter((item): item is { eid: string; summary: EpisodeHistorySummaryResponse } => item !== null)); setArchivesLoading(false); } });
     return () => { active = false; };
-  }, [profileDrawerMode, activeDrawerProfileId, episodeScanKey, drawerScanRevision]);
+  }, [profileDrawerMode, activeDrawerProfileId, episodeScanKey, drawerScanRevision, phase, JSON.stringify(episodeList)]);
   const drawerDrafts: ProfileDrawerDraft[] = [];
   const seen = new Set<string>();
   if (profileDrawerMode === 'profile') {

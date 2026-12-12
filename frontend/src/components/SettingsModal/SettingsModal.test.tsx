@@ -405,12 +405,11 @@ describe('SettingsModal 组件契约与交互测试', () => {
     expect(await screen.findByText(/已保存，但尚未完全生效/)).toBeTruthy();
   });
 
-  it('显示保存代、运行代和 OpenViking 三项只读证据边界', async () => {
+  it('显示配置实时生效状态和 OpenViking 三项只读证据边界', async () => {
     render(<SettingsModal isOpen={true} onClose={vi.fn()} />);
     fireEvent.click(await screen.findByText('诊断与支持'));
     await waitFor(() => {
-      expect(screen.getByText(/保存代：11111111/)).toBeDefined();
-      expect(screen.getByText(/运行代：22222222/)).toBeDefined();
+      expect(screen.getByText(/当前配置已实时生效/)).toBeDefined();
       expect(screen.getByText('摘要')).toBeDefined();
       expect(screen.getByText('查询规划')).toBeDefined();
       expect(screen.getByText('嵌入')).toBeDefined();
@@ -469,10 +468,11 @@ describe('SettingsModal 组件契约与交互测试', () => {
     ));
   });
 
-  it('校验、保存、应用依次更新保存代与运行代', async () => {
+  it('校验、保存、应用依次更新配置生效状态', async () => {
     const saved = { ...mockConfigView, saved_revision: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      saved_config_not_effective: true,
       config_public: { ...publicConfig, traditional_units: { version: 'saved-v2', default_action: 'preserve_raw', rules: [] } } };
-    const applied = { ...saved, runtime_revision: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', pending_restart: ['openviking'] };
+    const applied = { ...saved, runtime_revision: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', saved_config_not_effective: false, pending_restart: ['openviking'] };
     vi.mocked(client.apiPut).mockResolvedValueOnce({ result: 'saved', config_state: saved });
     vi.mocked(client.apiPost).mockImplementation((path: string) => Promise.resolve(
       path === '/system/config/validate' ? { valid: true, errors: [] } : { result: 'pending_restart', config_state: applied },
@@ -484,15 +484,14 @@ describe('SettingsModal 组件契约与交互测试', () => {
     await screen.findByText('配置校验通过，可以保存');
     fireEvent.click(screen.getByText('保存'));
     await screen.findByText('配置已保存，尚未应用');
-    expect(screen.getByText(/保存代：aaaaaaaa/)).toBeTruthy();
-    expect(screen.getByText(/运行代：22222222/)).toBeTruthy();
+    expect(screen.getByText(/配置已保存，但尚未完全生效/)).toBeTruthy();
     fireEvent.click(screen.getByText('诊断与支持'));
     expect(await screen.findByText(/已保存规则版本：saved-v2/)).toBeTruthy();
     expect(screen.getByText(/当前生效规则版本：runtime-v1/)).toBeTruthy();
     fireEvent.click(screen.getByText('应用已保存代'));
     await screen.findByText('已应用；需受控重启后生效');
     expect(client.apiPost).toHaveBeenCalledWith('/system/config/apply', { target_revision: saved.saved_revision });
-    expect(screen.getByText(/运行代：bbbbbbbb/)).toBeTruthy();
+    expect(screen.getByText(/配置已保存，需要重启生效/)).toBeTruthy();
     expect(errors.mock.calls.filter(args => String(args[0]).includes('act('))).toEqual([]);
   });
 });

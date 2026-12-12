@@ -118,14 +118,28 @@ class ProviderAdapter(ILLMClient):
                  is_cancelled=None, **kwargs):
         cancel_event = cancel_event if cancel_event is not None else getattr(self, "cancel_event", None)
         is_cancelled = is_cancelled if is_cancelled is not None else getattr(self, "is_cancelled", None)
+        malformed_retries = 0
+        retry_prompt = user_prompt
         for attempt in range(self.max_retries + 1):
             check_cancelled(cancel_event, is_cancelled)
             try:
-                result = self._complete_once(system_prompt, user_prompt, **kwargs)
+                result = self._complete_once(system_prompt, retry_prompt, **kwargs)
             except LLMProviderError as exc:
                 check_cancelled(cancel_event, is_cancelled)
                 if exc.category not in RETRYABLE or attempt >= self.max_retries:
                     raise
+                if exc.category == ProviderErrorCategory.MALFORMED_RESPONSE:
+                    if malformed_retries >= retry_limit(exc.category):
+                        raise
+                    malformed_retries += 1
+                    cause = exc.__cause__
+                    summary = "Return a valid JSON object matching the output schema."
+                    if isinstance(cause, ValidationError):
+                        summary = "; ".join(
+                            f"{'.'.join(map(str, error['loc'])) or '$'}: {error['type']}"
+                            for error in cause.errors(include_input=False, include_url=False)[:8]
+                        )[:1000]
+                    retry_prompt = user_prompt + "\n\nCorrect the previous response's schema errors and return the complete JSON object:\n" + summary
             else:
                 check_cancelled(cancel_event, is_cancelled)
                 return result

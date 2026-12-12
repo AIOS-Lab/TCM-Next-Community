@@ -13,7 +13,9 @@ def check_cancelled(cancel_event=None, is_cancelled=None):
         raise AgentCancelledError("Agent operation cancelled")
 
 
-def retry_limit():
+def retry_limit(category=None):
+    if category == ProviderErrorCategory.MALFORMED_RESPONSE:
+        return min(1, retry_limit())
     return max(0, min(2, int(getattr(config_manager.config.agents, "max_retries", 2))))
 
 

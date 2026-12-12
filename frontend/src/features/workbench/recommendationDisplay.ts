@@ -6,15 +6,22 @@ type DoseCandidate = {
   decoction_instructions?: unknown;
 };
 
-const noCurrentFormulaPattern = /暂不(?:新)?拟(?:定新)?方|未(?:新)?拟(?:定)?(?:新)?方|无需(?:新)?拟(?:定)?(?:新)?方|不拟(?:定)?(?:新)?方|仅照录(?:前次|上次)|仅为历史参考|非本次用药建议|不作本次用药建议|暂不实施|占位/;
+const noCurrentFormulaPattern = /暂不形成方药候选|暂无方剂|暂不拟方|暂不(?:新)?拟(?:定新)?方|未(?:新)?拟(?:定)?(?:新)?方|无需(?:新)?拟(?:定)?(?:新)?方|不拟(?:定)?(?:新)?方|仅照录(?:前次|上次)|仅为历史参考|非本次用药建议|不作本次用药建议|暂不实施|占位/;
+
+export function isPlaceholderHerb(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return true;
+  const herb = value as { name?: unknown; herb?: unknown; dose_gram?: unknown };
+  return /^(未定|无|占位)$/.test(String(herb.name || herb.herb || '').trim())
+    && (herb.dose_gram == null || herb.dose_gram === '');
+}
 
 export function hasCurrentFormula(candidate?: DoseCandidate | null): boolean {
-  return Array.isArray(candidate?.herbs) && candidate.herbs.length > 0
+  return Array.isArray(candidate?.herbs) && candidate.herbs.some(herb => !isPlaceholderHerb(herb))
     && ![candidate.prescription_name, candidate.dose_rationale, candidate.decoction_instructions]
       .some((value) => typeof value === 'string' && noCurrentFormulaPattern.test(value));
 }
 
-export const noCurrentFormulaMessage = '本次未拟定可执行的新方，请结合本次调护说明参考；上次建议仅供对照。';
+export const noCurrentFormulaMessage = '当前四诊信息尚不足以锁定具体方剂，暂不拟定方药（可补充脉象、舌象或症状后重新推演）';
 
 export function suggestedDoseCount(candidate?: DoseCandidate | null): number | undefined {
   if (!candidate) return;

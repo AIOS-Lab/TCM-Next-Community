@@ -14,6 +14,7 @@
 <br/>
 
 [🌿 社区版快速上手](#-3-分钟快速开始) ·
+[📝 更新日志](CHANGELOG.md) ·
 [🏛️ 商业完整版](docs/COMMERCIAL.md) ·
 [🌐 官方网站](https://tcm.prismos.org/) ·
 [🧪 AIOS Lab](https://github.com/AIOS-Lab/TCM-Next-Community) ·

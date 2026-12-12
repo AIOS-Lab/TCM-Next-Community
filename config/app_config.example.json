@@ -74,7 +74,7 @@
     "event_cache_capacity": 100,
     "provider_request_timeout_ms": 60000,
     "free_dialogue_provider_timeout_ms": 60000,
-    "intake_supplement_timeout_ms": 30000
+    "intake_supplement_timeout_ms": 45000
   },
   "cloud": {
     "enabled": true,
