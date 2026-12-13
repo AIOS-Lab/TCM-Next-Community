@@ -1,10 +1,22 @@
+<div align="center">
+
 # TCM-Next 社区版
 
-[![LINUX DO · 社区友链](docs/assets/linux-do.svg)](https://linux.do/)
+**传统中医与 AI 协同的中医辅助分析软件**
 
-**传统中医与 AI 协同的中医辅助分析软件**　·　社区版永久免费　·　健康档案默认保存在本机
+[![最新发行版][release-badge]](https://github.com/AIOS-Lab/TCM-Next-Community/releases/latest) [![开源许可][license-badge]](LICENSE) [![Windows x64][windows-badge]](https://tcm.prismos.org/dl) [![SQLite 本地存档][storage-badge]](docs/ARCHITECTURE.md) [![LINUX DO 社区友链][linux-do-badge]](https://linux.do/)
+
+社区版永久免费　·　健康档案默认保存在本机
 
 [免费下载 Windows 版](https://tcm.prismos.org/dl)　·　[产品官网](https://tcm.prismos.org/)　·　[商业版与机构定制](https://tcm.prismos.org/commercial)　·　[更新日志](CHANGELOG.md)　·　[AIOS Lab](https://github.com/AIOS-Lab)
+
+</div>
+
+[release-badge]: https://img.shields.io/github/v/release/AIOS-Lab/TCM-Next-Community?style=flat-square&logo=github&label=Release&color=10665a
+[license-badge]: https://img.shields.io/github/license/AIOS-Lab/TCM-Next-Community?style=flat-square&label=License&color=10665a
+[windows-badge]: https://img.shields.io/badge/Windows-x64-1677bf?style=flat-square
+[storage-badge]: https://img.shields.io/badge/SQLite-Local-24688e?style=flat-square&logo=sqlite&logoColor=white
+[linux-do-badge]: https://img.shields.io/badge/LINUX%20DO-%E7%A4%BE%E5%8C%BA-ffb321?style=flat-square&labelColor=222222&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI%2BPGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTYiIGZpbGw9IndoaXRlIi8%2BPHBhdGggZmlsbD0iIzExMSIgZD0iTTIgMTFhMTUgMTUgMCAwIDEgMjggMFoiLz48cGF0aCBmaWxsPSIjZmZiMzIxIiBkPSJNMiAyMWExNSAxNSAwIDAgMCAyOCAwWiIvPjwvc3ZnPg%3D%3D
 
 TCM-Next 按传统中医辨证思路整理症状、分析证候与病机，并说明治法和方剂配伍依据。你可以对照古籍原文，查看独立复核意见，再围绕选方理由继续追问。内置经典案例可离线体验，完整智能研析需自行配置模型服务，第三方服务可能收费。
 
