@@ -1,5 +1,7 @@
 # TCM-Next 社区版
 
+[![LINUX DO · 社区友链](docs/assets/linux-do.svg)](https://linux.do/)
+
 **传统中医与 AI 协同的中医辅助分析软件**　·　社区版永久免费　·　健康档案默认保存在本机
 
 [免费下载 Windows 版](https://tcm.prismos.org/dl)　·　[产品官网](https://tcm.prismos.org/)　·　[商业版与机构定制](https://tcm.prismos.org/commercial)　·　[更新日志](CHANGELOG.md)　·　[AIOS Lab](https://github.com/AIOS-Lab)
