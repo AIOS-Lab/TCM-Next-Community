@@ -36,6 +36,13 @@ jobs:
       - run: python -m pip install -r backend/requirements.txt pyinstaller==6.20.0
       - working-directory: frontend
         run: npm ci --replace-registry-host=always --registry=https://registry.npmjs.org --no-audit --no-fund
+      - name: Prepare NSIS installer compiler
+        run: |
+          if (-not (Test-Path -LiteralPath "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+          }
+          if (-not (Test-Path -LiteralPath "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { throw 'NSIS is unavailable' }
       - name: Build portable package and installer
         run: python scripts/build_portable.py --version "$env:BUILD_VERSION"
       - name: Check release files

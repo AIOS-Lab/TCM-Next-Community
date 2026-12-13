@@ -137,8 +137,9 @@ describe('FollowUpConsult initial structured surface', () => {
     await screen.findByText('已保存本次时间记录。');
     const writes = vi.mocked(api.feedbackAction).mock.calls.filter(([, action]) => action === 'time-events');
     expect(writes).toHaveLength(2);
-    expect(writes[0][2]).toEqual(writes[1][2]);
+    expect(JSON.stringify(writes[0][2])).toBe(JSON.stringify(writes[1][2]));
     const events = (writes[0][2] as { events: Record<string, unknown>[] }).events;
+    expect(events[0].timezone_offset_minutes === -new Date('2026-11-29T12:00').getTimezoneOffset()).toBe(true);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ kind: 'symptom_occurred', precision: 'day', local_date: '2026-11-29', occurred_at: null, source_text: '昨天夜里出现咳嗽' });
     expect(Object.keys(events[0]).sort()).toEqual(['event_id', 'kind', 'precision', 'occurred_at', 'local_date', 'timezone_offset_minutes', 'source_text', 'source_message_id', 'normalization', 'proposal_id'].sort());
