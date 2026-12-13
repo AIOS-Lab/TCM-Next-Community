@@ -4,7 +4,11 @@
 
 **传统中医与 AI 协同的中医辅助分析软件**
 
-[![最新发行版][release-badge]](https://github.com/AIOS-Lab/TCM-Next-Community/releases/latest) [![开源许可][license-badge]](LICENSE) [![Windows x64][windows-badge]](https://tcm.prismos.org/dl) [![SQLite 本地存档][storage-badge]](docs/ARCHITECTURE.md) [![LINUX DO 社区友链][linux-do-badge]](https://linux.do/)
+[![最新发行版][release-badge]](https://github.com/AIOS-Lab/TCM-Next-Community/releases/latest) [![开源许可][license-badge]](LICENSE) [![Windows x64][windows-badge]](https://tcm.prismos.org/dl) [![社区版永久免费][free-badge]](https://tcm.prismos.org/) [![LINUX DO 社区友链][linux-do-badge]](https://linux.do/)
+
+[![Python 3.12][python-badge]](backend/requirements.txt) [![TypeScript][ts-badge]](frontend/tsconfig.json) [![React 18][react-badge]](frontend/package.json) [![FastAPI][fastapi-badge]](backend/app/main.py) [![SQLite 本地存档][storage-badge]](docs/ARCHITECTURE.md)
+
+[![三席协作][seats-badge]](docs/assets/architecture-3agent.png) [![自备模型][model-badge]](https://tcm.prismos.org/#privacy) [![SHA-256 文件校验][checksum-badge]](SECURITY.md) [![持续集成][ci-badge]](https://github.com/AIOS-Lab/TCM-Next-Community/actions/workflows/ci.yml) [![CodeQL 工作流运行状态][codeql-badge]](https://github.com/AIOS-Lab/TCM-Next-Community/actions/workflows/github-code-scanning/codeql)
 
 社区版永久免费　·　健康档案默认保存在本机
 
@@ -15,7 +19,17 @@
 [release-badge]: https://img.shields.io/github/v/release/AIOS-Lab/TCM-Next-Community?style=flat-square&logo=github&label=Release&color=10665a
 [license-badge]: https://img.shields.io/github/license/AIOS-Lab/TCM-Next-Community?style=flat-square&label=License&color=10665a
 [windows-badge]: https://img.shields.io/badge/Windows-x64-1677bf?style=flat-square
+[free-badge]: https://img.shields.io/badge/Free-Forever-218355?style=flat-square
+[python-badge]: https://img.shields.io/badge/Python-3.12-3776ab?style=flat-square&logo=python&logoColor=white
+[ts-badge]: https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white
+[react-badge]: https://img.shields.io/badge/React-18-20232a?style=flat-square&logo=react
+[fastapi-badge]: https://img.shields.io/badge/FastAPI-00897b?style=flat-square&logo=fastapi&logoColor=white
 [storage-badge]: https://img.shields.io/badge/SQLite-Local-24688e?style=flat-square&logo=sqlite&logoColor=white
+[seats-badge]: https://img.shields.io/badge/AI-3%20Agents-7952b3?style=flat-square
+[model-badge]: https://img.shields.io/badge/Model-BYOK-7357b5?style=flat-square
+[checksum-badge]: https://img.shields.io/badge/Checksum-SHA--256-218355?style=flat-square
+[ci-badge]: https://github.com/AIOS-Lab/TCM-Next-Community/actions/workflows/ci.yml/badge.svg?branch=main
+[codeql-badge]: https://github.com/AIOS-Lab/TCM-Next-Community/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main
 [linux-do-badge]: https://img.shields.io/badge/LINUX%20DO-%E7%A4%BE%E5%8C%BA-ffb321?style=flat-square&labelColor=222222&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI%2BPGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTYiIGZpbGw9IndoaXRlIi8%2BPHBhdGggZmlsbD0iIzExMSIgZD0iTTIgMTFhMTUgMTUgMCAwIDEgMjggMFoiLz48cGF0aCBmaWxsPSIjZmZiMzIxIiBkPSJNMiAyMWExNSAxNSAwIDAgMCAyOCAwWiIvPjwvc3ZnPg%3D%3D
 
 TCM-Next 按传统中医辨证思路整理症状、分析证候与病机，并说明治法和方剂配伍依据。你可以对照古籍原文，查看独立复核意见，再围绕选方理由继续追问。内置经典案例可离线体验，完整智能研析需自行配置模型服务，第三方服务可能收费。
@@ -122,5 +136,11 @@ python backend/run_server.py
 | 许可与服务 | 永久免费，遵循 AGPL-3.0 | 可另行约定定制打印、私有化部署和闭源集成授权 |
 
 商业版数据统计截至 2026-12-13。[查看商业版说明](docs/COMMERCIAL.md) · [预约演示与授权咨询](https://tcm.prismos.org/commercial#contact) · [反馈问题](https://github.com/AIOS-Lab/TCM-Next-Community/issues) · [联系项目组](mailto:tcm@prismos.org)
+
+## 参与项目与安全反馈
+
+[贡献指南](CONTRIBUTING.md) · [报告软件问题](https://github.com/AIOS-Lab/TCM-Next-Community/issues/new/choose) · [私密安全报告](https://github.com/AIOS-Lab/TCM-Next-Community/security/advisories/new) · [下载校验与构建来源](SECURITY.md)
+
+公开讨论请使用虚构案例。请勿上传个人健康档案、密钥或完整配置。上方持续集成与 CodeQL 徽标反映对应工作流的运行状态，具体检查范围请点击查看。
 
 本项目采用 [AGPL-3.0](LICENSE) 与商业双许可。软件仅供传统中医学习与辅助研析，不能代替执业医师的诊断或处方决策。详见[许可与使用说明](NOTICE.md)。
