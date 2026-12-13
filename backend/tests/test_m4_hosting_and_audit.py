@@ -81,11 +81,16 @@ def test_single_port_hosting(tmp_path):
 
 def test_server_defaults_and_data_dir(tmp_path, monkeypatch):
     import run_server
-    monkeypatch.delenv('TCM_COMMUNITY_DATA_DIR', raising=False)
-    with patch('uvicorn.run') as serve, patch('webbrowser.open') as browser:
-        run_server.main(['--no-browser', '--data-dir', str(tmp_path)])
-    assert serve.call_args.kwargs == {'host': '127.0.0.1', 'port': 18000}
-    assert not browser.called
+    monkeypatch.setenv('TCM_COMMUNITY_DATA_DIR', '')
+    monkeypatch.setenv('TCM_PROJECT_ROOT', str(ROOT))
+    monkeypatch.setattr(run_server, '_is_tcm_healthy', lambda host, port: False)
+    monkeypatch.setattr(run_server, '_port_is_free', lambda host, port: True)
+    with patch('uvicorn.Server') as server, patch('run_server.threading.Thread') as thread:
+        assert run_server.main(['--no-browser', '--data-dir', str(tmp_path)]) == 0
+    config = server.call_args.args[0]
+    assert (config.host, config.port) == ('127.0.0.1', 18000)
+    server.return_value.run.assert_called_once_with()
+    thread.assert_not_called()
     import os
     assert os.environ['TCM_COMMUNITY_DATA_DIR'] == str(tmp_path.resolve())
 

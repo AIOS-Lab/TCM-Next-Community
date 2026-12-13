@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 私密安全报告
+    url: https://github.com/AIOS-Lab/TCM-Next-Community/security/advisories/new
+    about: 涉及个人资料或软件安全的问题请在这里私下报告。

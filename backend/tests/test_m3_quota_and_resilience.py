@@ -79,7 +79,8 @@ def test_bounded_retries(failure):
         assert client.max_retries == 2
         with pytest.raises(LLMProviderError):
             client.complete('system', 'user', response_model=Answer)
-    assert len(calls) == (1 if failure == 'auth' else 3)
+    expected_attempts = {'timeout': 3, 'network': 3, 'parse': 2, 'auth': 1}
+    assert len(calls) == expected_attempts[failure]
     assert calls[0].extensions['timeout']['read'] == 60.0
 
 

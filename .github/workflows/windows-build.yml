@@ -1,0 +1,80 @@
+name: Windows build provenance
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Build version without v, for example 0.1.2-rc.1'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      BUILD_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Validate build version
+        run: |
+          if ($env:BUILD_VERSION -notmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?\z') { throw 'Invalid build version' }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: python -m pip install -r backend/requirements.txt pyinstaller==6.20.0
+      - working-directory: frontend
+        run: npm ci --replace-registry-host=always --registry=https://registry.npmjs.org --no-audit --no-fund
+      - name: Build portable package and installer
+        run: python scripts/build_portable.py --version "$env:BUILD_VERSION"
+      - name: Check release files
+        run: |
+          $base = "TCM-Next-Community-v$env:BUILD_VERSION-win64"
+          $manifest = Get-Content -LiteralPath dist/SHA256SUMS.txt
+          foreach ($file in @("$base.zip", "$base-setup.exe")) {
+            $hash = (Get-FileHash -LiteralPath "dist/$file" -Algorithm SHA256).Hash
+            if ($manifest -notcontains "$hash  $file") { throw "Checksum mismatch for $file" }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+            dist/SHA256SUMS.txt
+
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+          path: packages
+      - name: Check artifact digests
+        working-directory: packages
+        run: sha256sum --check --strict SHA256SUMS.txt
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          create-storage-record: false
+          subject-path: |
+            packages/*.zip
+            packages/*-setup.exe
